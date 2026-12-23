@@ -1,15 +1,26 @@
 # Teslink
 
-Teslink is an Android project that combines local Tesla browser projection, Android Auto Phone Mode and optional Bluetooth-triggered hotspot automation. This repository contains the controller, browser frontend, receiver integration, build scripts, test fixtures and license notices for Teslink 1.4.2 (version code 27).
+Teslink is an Android project that combines local Tesla browser projection, Android Auto Phone Mode and optional Bluetooth-triggered hotspot automation. This repository contains the public source for Teslink 1.4.3 (version code 28).
+
+## Screenshots
+
+The public interface shown in a clean demonstration with sample vehicle settings and an idle receiver state.
+
+| Home | Vehicle & appearance |
+| :---: | :---: |
+| <img src="docs/images/home.png" alt="Teslink Home controls" width="270"> | <img src="docs/images/vehicle-appearance.png" alt="Model Y and exterior colour selection" width="270"> |
+| **Settings** | **Trips** |
+| <img src="docs/images/settings.png" alt="Redesigned Teslink settings" width="270"> | <img src="docs/images/trips.png" alt="Trips coming soon" width="270"> |
 
 ## Features
 
-- **Mobile Hotspot** — manual internet sharing, with optional automatic startup and shutdown on selected-car Bluetooth events.
+- **Mobile Hotspot** — direct internet sharing while locked on compatible Android builds, with optional automatic startup and shutdown on selected-car Bluetooth events.
 - **Android Auto — Phone** — landscape Android Auto on the phone using the integrated Open Headunit receiver.
 - **Android Auto — Tesla** — a separate headless receiver forwards Android Auto H.264 frames to a local browser, with browser control and optional browser audio.
-- **Connection & preferences** — select your own paired Tesla and configure independent automation settings, disconnect delay, appearance and receiver preferences.
+- **Connection & preferences** — select your own paired Tesla and configure independent automation settings, disconnect delay, appearance and receiver preferences. Choose Model 3 or Model Y and a vehicle colour in the redesigned settings.
+- **Trips** — Coming soon.
 
-Automatic hotspot assistance currently recognizes an OPPO / ColorOS Settings layout. Other Android manufacturers and OS versions may need an adaptation. Manual controls remain available. See [Adapting Teslink to your phone](DEVICE_COMPATIBILITY.md), including a prompt for an AI coding assistant.
+Direct hotspot control uses Android's **Modify system settings** special access when the request-based tethering interface is available. The unlocked Settings-assistance fallback currently recognizes an OPPO / ColorOS layout. Other Android manufacturers and OS versions may need an adaptation. Manual controls remain available. See [Adapting Teslink to your phone](DEVICE_COMPATIBILITY.md), including a prompt for an AI coding assistant.
 
 ## Set up
 
@@ -19,7 +30,9 @@ Automatic hotspot assistance currently recognizes an OPPO / ColorOS Settings lay
 4. For Tesla Mode, turn on your phone's internet-sharing hotspot, start projection and approve the local VPN route through **Set up Tesla browser address** if required.
 5. While parked, connect the Tesla's Wi-Fi to the hotspot and open `http://169.254.77.1:8765/` in its browser. The address is a link-local endpoint defined by the project.
 
-The first browser on the active hotspot to select **Android Auto** receives session access. **Switch browser** releases it. Bluetooth is the default audio route. Browser audio can be enabled in preferences before starting projection.
+Opening the local address automatically starts or joins Android Auto projection. The first eligible browser on the active hotspot receives session access. **Switch browser** releases it. Bluetooth is the default audio route. Browser audio can be enabled in preferences before starting projection.
+
+For optional hotspot automation while locked, open **Mobile Hotspot → Allow hotspot while locked → Open permission** and enable Modify system settings. Enable Connect automatically and hotspot Auto-start for the selected car. Automatically started hotspots are cleaned up after the configured disconnect delay; manual and pre-existing hotspots remain under your control.
 
 The optional Accessibility service has separate consent for hotspot and Android Auto headunit settings. It performs bounded Settings tasks, with manual fallback for unsupported layouts. Optional [force-stop recovery](DEVICE_COMPATIBILITY.md#optional-force-stop-recovery) is separately controlled and disabled by default. Configuration and the selected Bluetooth device are stored locally on the phone and set up by each user.
 
@@ -35,7 +48,7 @@ On Windows (PowerShell):
 .\tools\Build-Receiver.ps1
 ```
 
-The root Android module is a controller library and builds an AAR. The build scripts fetch the pinned Open Headunit source, apply the included patch and produce matching arm64-v8a debug APKs at `.tooling/Teslink-1.4.2-debug.apk` and `.tooling/Teslink-Receiver-1.4.2-debug.apk`. Both packages must be signed with the same locally generated debug key to communicate over their signature-protected channel. From an environment with the Android platform tools on PATH, install them with `adb install -r -t <apk-path>`. Use `-Offline` only after the required dependencies are cached. See [receiver build details](third_party/open-headunit/README.md).
+The root Android module is a controller library and builds an AAR. The build scripts fetch the pinned Open Headunit source, apply the included patch and produce matching arm64-v8a debug APKs at `.tooling/Teslink-1.4.3-debug.apk` and `.tooling/Teslink-Receiver-1.4.3-debug.apk`. Both packages must be signed with the same locally generated debug key to communicate over their signature-protected channel. From an environment with the Android platform tools on PATH, install them with `adb install -r -t <apk-path>`. Use `-Offline` only after the required dependencies are cached. See [receiver build details](third_party/open-headunit/README.md).
 
 Run the controller checks and the [device validation checklist](TESTING.md) when modifying the code. Physical behavior depends on your phone, Android version, Android Auto version and Tesla browser. Carry out browser video and interactive projection tests while parked and respect the vehicle's restrictions.
 

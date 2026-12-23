@@ -16,12 +16,13 @@ import androidx.core.view.WindowInsetsCompat
 /** Presentation-only components. All service decisions remain in their existing controllers. */
 object PremiumUi {
     enum class Tab(val title: String, val icon: String) {
-        HOME("Home", "home"), SETTINGS("Settings", "settings"), DIAGNOSTICS("Diagnostics", "pulse")
+        HOME("Home", "home"), TRIPS("Trips", "trips"), SETTINGS("Settings", "settings"), DIAGNOSTICS("Diagnostics", "pulse")
     }
 
-    class Shell(val body: LinearLayout, private val scroll: ScrollView, private val navigation: LinearLayout,
+    class Shell(val body: LinearLayout, private val scroll: ScrollView, private val fixed: FrameLayout, private val navigation: LinearLayout,
                 private val activity: Activity, private val onTab: (Tab) -> Unit) {
         fun show(page: LinearLayout, tab: Tab) {
+            fixed.removeAllViews(); fixed.visibility = View.GONE; scroll.visibility = View.VISIBLE
             body.removeAllViews()
             (page.parent as? android.view.ViewGroup)?.removeView(page)
             val pageWidth = if (activity.resources.configuration.screenWidthDp > 700) DriveUi.dp(activity, 660) else -1
@@ -29,6 +30,12 @@ object PremiumUi {
             navigation.removeAllViews()
             populateNav(activity, navigation, tab, onTab)
             scroll.scrollTo(0, 0)
+        }
+        fun showFixed(page: View, tab: Tab) {
+            body.removeAllViews(); scroll.visibility = View.GONE
+            (page.parent as? android.view.ViewGroup)?.removeView(page)
+            fixed.removeAllViews(); fixed.addView(page, FrameLayout.LayoutParams(-1, -1)); fixed.visibility = View.VISIBLE
+            navigation.removeAllViews(); populateNav(activity, navigation, tab, onTab)
         }
     }
 
@@ -49,7 +56,11 @@ object PremiumUi {
         }
         val body = DriveUi.column(a)
         scroll.addView(body, FrameLayout.LayoutParams(-1, -2))
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val content = FrameLayout(a)
+        content.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        val fixed = FrameLayout(a).apply { visibility = View.GONE }
+        content.addView(fixed, FrameLayout.LayoutParams(-1, -1))
+        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(View(a).apply { setBackgroundColor(p.border) }, LinearLayout.LayoutParams(-1, DriveUi.dp(a, 1)))
         val nav = DriveUi.row(a).apply { setBackgroundColor(p.bg); gravity = Gravity.CENTER }
         root.addView(nav, LinearLayout.LayoutParams(-1, -2))
@@ -60,7 +71,7 @@ object PremiumUi {
         }
         a.setContentView(root)
         ViewCompat.requestApplyInsets(root)
-        return Shell(body, scroll, nav, a, onTab)
+        return Shell(body, scroll, fixed, nav, a, onTab)
     }
 
     fun page(c: Context) = DriveUi.column(c).apply {
@@ -90,7 +101,7 @@ object PremiumUi {
                 setOnClickListener { onTab(tab) }
             }
             item.addView(icon(c, tab.icon, if (active) p.accent else p.muted), LinearLayout.LayoutParams(DriveUi.dp(c, 23), DriveUi.dp(c, 23)))
-            item.addView(DriveUi.text(c, tab.title, 12f, if (active) p.text else p.muted, active).apply {
+            item.addView(DriveUi.text(c, tab.title, 12f, if (active) p.accent else p.muted, active).apply {
                 gravity = Gravity.CENTER; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(-1, -2))
             DriveUi.gap(c, item, 3)
@@ -103,6 +114,36 @@ object PremiumUi {
     fun divider(c: Context, parent: LinearLayout) {
         parent.addView(View(c).apply { setBackgroundColor(DriveUi.colors(c).border) },
             LinearLayout.LayoutParams(-1, DriveUi.dp(c, 1)).apply { topMargin = DriveUi.dp(c, 5); bottomMargin = DriveUi.dp(c, 2) })
+    }
+
+    fun section(c: Context, parent: LinearLayout, title: String): LinearLayout {
+        parent.addView(DriveUi.text(c, title, 19f, bold = true))
+        DriveUi.gap(c, parent, 7)
+        return compactCard(c, parent)
+    }
+
+    fun compactCard(c: Context, parent: LinearLayout) = DriveUi.card(c, parent).apply {
+        setPadding(DriveUi.dp(c, 9), DriveUi.dp(c, 2), DriveUi.dp(c, 9), DriveUi.dp(c, 2))
+        (layoutParams as LinearLayout.LayoutParams).bottomMargin = DriveUi.dp(c, 16)
+    }
+
+    fun navigationRow(c: Context, card: LinearLayout, name: String, detail: String, glyph: String, action: () -> Unit) {
+        val p = DriveUi.colors(c)
+        if (card.childCount > 0) card.addView(View(c).apply { setBackgroundColor(p.border) }, LinearLayout.LayoutParams(-1, DriveUi.dp(c, 1)))
+        val row = DriveUi.row(c).apply {
+            minimumHeight = DriveUi.dp(c, 55)
+            setPadding(DriveUi.dp(c, 6), DriveUi.dp(c, 8), DriveUi.dp(c, 4), DriveUi.dp(c, 8))
+            isClickable = true; isFocusable = true
+            background = RippleDrawable(ColorStateList.valueOf(0x20FFFFFF), DriveUi.round(c, Color.TRANSPARENT, 8), null)
+            setOnClickListener { action() }
+        }
+        row.addView(icon(c, glyph), LinearLayout.LayoutParams(DriveUi.dp(c, 27), DriveUi.dp(c, 27)).apply { marginEnd = DriveUi.dp(c, 13) })
+        val labels = DriveUi.column(c)
+        labels.addView(DriveUi.text(c, name, 15f, bold = true))
+        labels.addView(DriveUi.text(c, detail, 12.5f, p.muted))
+        row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(icon(c, "chevron", p.muted), LinearLayout.LayoutParams(DriveUi.dp(c, 20), DriveUi.dp(c, 20)).apply { marginStart = DriveUi.dp(c, 4) })
+        card.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
 
     fun icon(c: Context, name: String, color: Int = DriveUi.colors(c).text) = OutlineIcon(c, name, color).apply {
@@ -191,6 +232,7 @@ class OutlineIcon(context: Context, var glyph: String, var tint: Int) : View(con
                 path.close(); canvas.drawPath(path,paint); circle(12f,12f,3.8f)
             }
             "pulse" -> line(2f,12f,6f,12f,9f,4f,13f,20f,16f,10f,18f,12f,22f,12f)
+            "trips" -> { circle(5f,5f,2.4f); circle(19f,19f,2.4f); line(7.5f,5f,16f,5f,19f,8f,19f,10f,16f,12f,8f,12f,5f,15f,5f,17f,8f,19f,16.5f,19f) }
             "wifi" -> {
                 canvas.drawArc(1f,5f,23f,28f,225f,90f,false,paint)
                 canvas.drawArc(5f,10f,19f,24f,225f,90f,false,paint)
@@ -207,6 +249,14 @@ class OutlineIcon(context: Context, var glyph: String, var tint: Int) : View(con
             "pause" -> { circle(12f,12f,9f); line(10f,8f,10f,16f); line(14f,8f,14f,16f) }
             "dot" -> { paint.style=Paint.Style.FILL; circle(12f,12f,5f); paint.style=Paint.Style.STROKE }
             "car" -> { line(3f,11f,5f,5f,19f,5f,21f,11f); rect(2f,11f,22f,19f,2f); line(5f,19f,5f,21f); line(19f,19f,19f,21f); line(5f,15f,8f,15f); line(16f,15f,19f,15f) }
+            "search" -> { circle(10f,10f,6f); line(14.5f,14.5f,21f,21f) }
+            "battery" -> { rect(2f,6f,20f,18f,2f); line(22f,10f,22f,14f); line(5f,9f,5f,15f,13f,15f,13f,9f,5f,9f) }
+            "bluetooth" -> { line(12f,2f,12f,22f,19f,15f,5f,5f); line(12f,2f,19f,9f,5f,19f) }
+            "projection" -> { rect(2f,4f,22f,17f,2.4f); line(8f,21f,16f,21f); line(10f,7f,15f,10.5f,10f,14f,10f,7f) }
+            "terminal" -> { rect(2f,3f,22f,21f,2.5f); line(2f,8f,22f,8f); for (x in listOf(5f,8f,11f)) circle(x,5.5f,.5f); line(6f,12f,9f,15f,6f,18f); line(12f,18f,17f,18f) }
+            "refresh" -> { canvas.drawArc(3f,3f,21f,21f,195f,155f,false,paint); canvas.drawArc(3f,3f,21f,21f,15f,155f,false,paint); line(16f,4f,21f,5f,21f,10f); line(3f,14f,3f,19f,8f,20f) }
+            "navigation" -> line(12f,3f,22f,21f,12f,16f,2f,21f,12f,3f)
+            "code" -> { line(8f,6f,2f,12f,8f,18f); line(16f,6f,22f,12f,16f,18f); line(14f,3f,10f,21f) }
         }
         canvas.restore()
     }

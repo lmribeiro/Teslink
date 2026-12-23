@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 27878b0..5d0167c 100644
+index 27878b0..dd5f031 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -7,6 +7,11 @@ plugins {
@@ -41,8 +41,8 @@ index 27878b0..5d0167c 100644
          targetSdk = 36
 -        versionCode = 117
 -        versionName = "3.5.0-beta4"
-+        versionCode = 27
-+        versionName = "1.4.2"
++        versionCode = 28
++        versionName = "1.4.3"
          setProperty("archivesBaseName", "${applicationId}_${versionName}")
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
          multiDexEnabled = true
@@ -249,6 +249,56 @@ index 1048d86..fcab453 100644
  
          val settings = Settings(this) // Create a Settings instance
          AppLog.init(settings, this) // Initialize AppLog with settings for conditional logging
+diff --git a/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt b/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt
+index 39defc9..716513e 100644
+--- a/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt
++++ b/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt
+@@ -7,6 +7,7 @@ import android.os.Build
+ import android.os.Handler
+ import android.os.Looper
+ import android.os.SystemClock
++import com.andrerinas.openheadunit.automation.TeslinkReceiverService
+ import com.andrerinas.openheadunit.aap.protocol.AudioConfigs
+ import com.andrerinas.openheadunit.aap.protocol.Channel
+ import com.andrerinas.openheadunit.aap.protocol.proto.Control
+@@ -163,6 +164,7 @@ internal class AapAudio(
+      */
+     fun shouldHonourProtocolFocusRequest(isRelease: Boolean): Boolean {
+         if (isRelease) return true
++        if (TeslinkReceiverService.browserAudioActive) return false
+ 
+         // isAudioChannel: the notification arrives on the control channel, but the question being
+         // asked is about audio focus. The flag means "this is an audio-focus decision", not "this
+@@ -378,6 +380,13 @@ internal class AapAudio(
+     fun process(message: AapMessage): Boolean {
+         if (!AudioMediaPayload.isMedia(message.type)) return false
+         val offset = AudioMediaPayload.offset(message)
++        if (TeslinkReceiverService.browserAudioActive) {
++            if (offset >= 0 && AudioMediaPayload.requiresAck(message.type) &&
++                (sinkCodecs[message.channel] ?: defaultCodec) == AudioSinkCodec.PCM)
++                TeslinkReceiverService.receivePcm(message.channel, message.data, offset,
++                    message.size - offset, AudioMediaPayload.timestampUs(message))
++            return true
++        }
+         if (offset >= 0) {
+             if (AudioMediaPayload.requiresAck(message.type)) {
+                 notePcmTiming(message, message.size - offset)
+@@ -552,6 +561,7 @@ internal class AapAudio(
+      * [AudioSinkSetupPolicy] carries what that cost.
+      */
+     fun precreateAudioTrack(channel: Int) {
++        if (TeslinkReceiverService.browserAudioActive) return
+         if (!Channel.isAudio(channel)) return
+         val hasLiveTrack = audioDecoder.getTrack(channel, decoderSession) != null
+         if (!AudioSinkSetupPolicy.rebuilds(hasLiveTrack, audioDecoder.sinkCodecFor(channel, decoderSession), sinkCodecs[channel])) {
+@@ -564,6 +574,7 @@ internal class AapAudio(
+ 
+     /** The sink is ready at Setup; Start can warm its output before the first PCM arrives. */
+     fun preparePlayback(channel: Int) {
++        if (TeslinkReceiverService.browserAudioActive) return
+         pcmTiming[channel]?.reset()
+         if (!enableAudioSink || !Channel.isAudio(channel)) return
+         audioDecoder.preparePlayback(channel, decoderSession)?.let { onAudioPlaybackStarted(channel, it) }
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt b/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt
 index e5dc608..26743f4 100644
 --- a/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt
@@ -708,6 +758,9 @@ index 0000000..2dff45c
 +        dialog.show()
 +    }
 +}
+diff --git a/app/src/main/java/com/andrerinas/openheadunit/automation/TeslaHubStream.kt b/app/src/main/java/com/andrerinas/openheadunit/automation/TeslaHubStream.kt
+deleted file mode 100644
+index e69de29..0000000
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/connection/CommManager.kt b/app/src/main/java/com/andrerinas/openheadunit/connection/CommManager.kt
 index d7d0326..d43f901 100644
 --- a/app/src/main/java/com/andrerinas/openheadunit/connection/CommManager.kt
@@ -921,53 +974,3 @@ index f94bd12..bca7f3b 100644
  
  
  rootProject.name = "open-headunit"
-diff --git a/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt b/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt
-index 39defc9..716513e 100644
---- a/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt
-+++ b/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt
-@@ -7,6 +7,7 @@ import android.os.Build
- import android.os.Handler
- import android.os.Looper
- import android.os.SystemClock
-+import com.andrerinas.openheadunit.automation.TeslinkReceiverService
- import com.andrerinas.openheadunit.aap.protocol.AudioConfigs
- import com.andrerinas.openheadunit.aap.protocol.Channel
- import com.andrerinas.openheadunit.aap.protocol.proto.Control
-@@ -163,6 +164,7 @@ internal class AapAudio(
-      */
-     fun shouldHonourProtocolFocusRequest(isRelease: Boolean): Boolean {
-         if (isRelease) return true
-+        if (TeslinkReceiverService.browserAudioActive) return false
- 
-         // isAudioChannel: the notification arrives on the control channel, but the question being
-         // asked is about audio focus. The flag means "this is an audio-focus decision", not "this
-@@ -378,6 +380,13 @@ internal class AapAudio(
-     fun process(message: AapMessage): Boolean {
-         if (!AudioMediaPayload.isMedia(message.type)) return false
-         val offset = AudioMediaPayload.offset(message)
-+        if (TeslinkReceiverService.browserAudioActive) {
-+            if (offset >= 0 && AudioMediaPayload.requiresAck(message.type) &&
-+                (sinkCodecs[message.channel] ?: defaultCodec) == AudioSinkCodec.PCM)
-+                TeslinkReceiverService.receivePcm(message.channel, message.data, offset,
-+                    message.size - offset, AudioMediaPayload.timestampUs(message))
-+            return true
-+        }
-         if (offset >= 0) {
-             if (AudioMediaPayload.requiresAck(message.type)) {
-                 notePcmTiming(message, message.size - offset)
-@@ -552,6 +561,7 @@ internal class AapAudio(
-      * [AudioSinkSetupPolicy] carries what that cost.
-      */
-     fun precreateAudioTrack(channel: Int) {
-+        if (TeslinkReceiverService.browserAudioActive) return
-         if (!Channel.isAudio(channel)) return
-         val hasLiveTrack = audioDecoder.getTrack(channel, decoderSession) != null
-         if (!AudioSinkSetupPolicy.rebuilds(hasLiveTrack, audioDecoder.sinkCodecFor(channel, decoderSession), sinkCodecs[channel])) {
-@@ -564,6 +574,7 @@ internal class AapAudio(
- 
-     /** The sink is ready at Setup; Start can warm its output before the first PCM arrives. */
-     fun preparePlayback(channel: Int) {
-+        if (TeslinkReceiverService.browserAudioActive) return
-         pcmTiming[channel]?.reset()
-         if (!enableAudioSink || !Channel.isAudio(channel)) return
-         audioDecoder.preparePlayback(channel, decoderSession)?.let { onAudioPlaybackStarted(channel, it) }

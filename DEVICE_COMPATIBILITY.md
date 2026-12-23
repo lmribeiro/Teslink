@@ -1,6 +1,6 @@
 # Adapting Teslink to your Android phone
 
-Most of Teslink uses standard Android APIs. The optional automatic hotspot action is the main manufacturer-specific integration. Its current Settings matcher recognizes an OPPO / ColorOS layout. The matcher uses narrow package and resource IDs to avoid interacting with the wrong switch. A different phone may require changes to hotspot navigation, background activity and unlock recovery. Start with manual mode and enable automation after testing it on the target device.
+Most of Teslink uses standard Android APIs. The optional automatic hotspot action is the main manufacturer-specific integration. When supported, direct tethering works while locked using Modify system settings. The unlocked Settings matcher recognizes an OPPO / ColorOS layout. It uses narrow package and resource IDs to avoid interacting with the wrong switch. A different phone may require changes to hotspot navigation, background activity and unlock recovery. Start with manual mode and enable automation after testing it on the target device.
 
 ## Information to provide an AI coding assistant
 
@@ -17,6 +17,7 @@ Example prompt
 | Area | Source file under `app/src/main/` |
 | --- | --- |
 | Open tethering Settings and detect tether interfaces | `java/com/teslahub/app/HotspotAssistance.kt` |
+| Direct internet-sharing tethering support and confirmation policy | `java/com/teslahub/app/DirectHotspot.kt`, `DirectHotspotPolicy.kt` |
 | Validate OEM Settings and operate the main hotspot switch | `java/com/teslahub/app/HotspotAccessibilityService.kt` |
 | Restrict Accessibility event packages and describe consent | `res/xml/hotspot_accessibility.xml`, `res/values/hotspot_strings.xml`, `java/com/teslahub/app/HotspotController.kt` |
 | Ownership, state confirmation and cancellation | `java/com/teslahub/app/HotspotSwitchTransaction.kt`, `AutomationService.kt`, `DriveActionGate.kt` |
@@ -34,4 +35,4 @@ If you explicitly choose to test the optional mode on your device, open **Help &
 
 ## Privacy during development
 
-Keep Bluetooth device names/addresses, hotspot SSIDs/passwords, serial numbers, account details, screenshots, recordings, diagnostic exports, Android backups, signing keys and SDK machine paths out of commits. Each user selects and authorizes their own device in Teslink. Use fictional addresses and generated media when writing tests.
+Keep Bluetooth device names/addresses, hotspot SSIDs/passwords, serial numbers, account details, personal screenshots, recordings, diagnostic exports, Android backups, signing keys and SDK machine paths out of commits. Each user selects and authorizes their own device in Teslink. Use fictional addresses and generated media when writing tests.

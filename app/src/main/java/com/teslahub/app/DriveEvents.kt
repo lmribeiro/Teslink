@@ -7,10 +7,12 @@ object DriveEvents {
     const val ACTION = "com.teslahub.app.DRIVE_STATE"
     const val ENGINE = "com.teslahub.app.ENGINE_STATE"
     const val TESLA_LOCKED_SETUP = "teslink_locked_setup"
+    const val HOTSPOT_STOPPED = "teslink_hotspot_stopped"
     fun changed(context: Context) { context.sendBroadcast(Intent(ACTION).setPackage(context.packageName)) }
-    fun engineChanged(context: Context, teslaLockedSetup: Boolean = false) {
+    fun engineChanged(context: Context, teslaLockedSetup: Boolean = false, hotspotStopped: Boolean = false) {
         AndroidAutoController.receiverChanged(context)
         HotspotController.settingsFinished()
-        context.sendBroadcast(Intent(ENGINE).setPackage(context.packageName).putExtra(TESLA_LOCKED_SETUP, teslaLockedSetup))
+        context.sendBroadcast(Intent(ENGINE).setPackage(context.packageName).putExtra(TESLA_LOCKED_SETUP, teslaLockedSetup)
+            .putExtra(HOTSPOT_STOPPED, hotspotStopped))
     }
 }

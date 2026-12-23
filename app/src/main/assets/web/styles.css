@@ -16,6 +16,7 @@ h1{font-size:clamp(28px,3.2vw,44px);line-height:1.1;letter-spacing:-.035em;margi
 .small-note{font-size:13px;color:var(--muted);padding-bottom:5px}
 .launcher{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tile{min-height:114px;width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:20px 24px;transition:background .15s,border-color .15s}
+.tile[hidden]{display:none}
 .tile:hover,.tile:focus-visible{background:#222b35;border-color:#8090a0;outline:none}
 .tile:active{background:#2b3744}
 .tile-wide{grid-column:span 2}

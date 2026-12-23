@@ -119,21 +119,28 @@ object NetworkControl {
     }
 
     fun disableAutomation(context: Context) {
-        HubPreferences(context).automationEnabled = false
+        val prefs = HubPreferences(context)
+        prefs.automationEnabled = false
         context.stopService(Intent(context, AutomationService::class.java))
         stopAutomatic(context)
         HubRuntime.automationStatus = "Disabled"
+        DriveEvents.changed(context)
     }
 
     const val CONNECTED_EVENT = "selected_car_connected_event"
 
-    fun resumeMonitoring(context: Context, connectedEvent: Boolean = false): String? = try {
-        context.startForegroundService(Intent(context, AutomationService::class.java).putExtra(CONNECTED_EVENT, connectedEvent))
-        null
-    } catch (e: Exception) {
-        "Connection monitor could not start: ${e.javaClass.simpleName}; open Teslink to resume".also {
-            HubRuntime.automationLastError = it
-            HubRuntime.automationStatus = "Needs attention"
+    fun resumeMonitoring(context: Context, connectedEvent: Boolean = false): String? {
+        val prefs = HubPreferences(context)
+        if (!prefs.automationEnabled || prefs.carAddress == null || !prefs.hasAutomaticActions) return null
+        val error = try {
+            context.startForegroundService(Intent(context, AutomationService::class.java).putExtra(CONNECTED_EVENT, connectedEvent))
+            null
+        } catch (e: Exception) {
+            "Connection monitor could not start: ${e.javaClass.simpleName}; open Teslink to resume".also {
+                HubRuntime.automationLastError = it
+                HubRuntime.automationStatus = "Needs attention"
+            }
         }
+        return error
     }
 }

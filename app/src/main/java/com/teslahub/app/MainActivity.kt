@@ -14,7 +14,7 @@ import android.widget.*
 import androidx.core.content.ContextCompat
 
 class MainActivity : Activity() {
-    private enum class Page { HOME, SETTINGS, HOTSPOT, PHONE, TESLA }
+    private enum class Page { HOME, TRIPS, SETTINGS, HOTSPOT, PHONE, TESLA }
     private lateinit var prefs: HubPreferences
     private lateinit var shell: PremiumUi.Shell
     private lateinit var pages: Map<Page, LinearLayout>
@@ -23,9 +23,12 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var statusIcon: OutlineIcon
     private lateinit var carName: TextView
+    private lateinit var carModel: TextView
     private lateinit var hint: TextView
     private lateinit var carImage: ImageView
-    private lateinit var paintSummary: TextView
+    private lateinit var profileImage: ImageView
+    private lateinit var profileName: TextView
+    private lateinit var profileDetails: TextView
     private lateinit var automatic: Switch
     private lateinit var assistanceCard: LinearLayout
     private lateinit var assistanceDetail: TextView
@@ -49,6 +52,7 @@ class MainActivity : Activity() {
     private var pendingManualRoute = false
     private var serverStartError: String? = null
     private var hotspotObserver: AutoCloseable? = null
+    private var directHotspotReady: Boolean? = null
     private var assistanceObserver: AutoCloseable? = null
     private var updating = false
     private var theme = ""
@@ -63,11 +67,12 @@ class MainActivity : Activity() {
         prefs = HubPreferences(this).apply { publish() }; theme = prefs.theme
         shell = PremiumUi.shell(this, ::selectTab)
         pages = mapOf(Page.HOME to home(), Page.SETTINGS to settings(), Page.HOTSPOT to hotspotSettings(),
-            Page.PHONE to phoneSettings(), Page.TESLA to teslaSettings())
+            Page.PHONE to phoneSettings(), Page.TESLA to teslaSettings(), Page.TRIPS to tripsComingSoon())
         val initial = savedInstanceState?.getString("page")?.let { runCatching { Page.valueOf(it) }.getOrNull() }
-            ?: if (intent.getStringExtra("screen_tab") == "SETTINGS") Page.SETTINGS else Page.HOME
+            ?: when (intent.getStringExtra("screen_tab")) { "SETTINGS" -> Page.SETTINGS; "TRIPS" -> Page.TRIPS; else -> Page.HOME }
         showPage(initial)
         detailBackPage = savedInstanceState?.getString("detailBack")?.let { runCatching { Page.valueOf(it) }.getOrNull() } ?: Page.SETTINGS
+        if (savedInstanceState == null) openControlPage(intent.getStringExtra("screen_detail"))
         if (savedInstanceState == null && intent.getStringExtra("screen_tab") == PremiumUi.Tab.DIAGNOSTICS.name) diagnostics()
         handleRepairIntent(intent)
     }
@@ -75,23 +80,34 @@ class MainActivity : Activity() {
     private fun selectTab(tab: PremiumUi.Tab) {
         when (tab) {
             PremiumUi.Tab.HOME -> showPage(Page.HOME)
+            PremiumUi.Tab.TRIPS -> showPage(Page.TRIPS)
             PremiumUi.Tab.SETTINGS -> showPage(Page.SETTINGS)
             PremiumUi.Tab.DIAGNOSTICS -> diagnostics()
         }
+    }
+
+    private fun openControlPage(detail: String?) {
+        val page = when (detail) {
+            "phone" -> Page.PHONE
+            "tesla" -> Page.TESLA
+            else -> return
+        }
+        showPage(Page.SETTINGS)
+        showPage(page)
     }
 
     private fun showPage(page: Page) {
         if (page in listOf(Page.HOTSPOT, Page.PHONE, Page.TESLA) && currentPage in listOf(Page.HOME, Page.SETTINGS))
             detailBackPage = currentPage
         currentPage = page
-        shell.show(pages.getValue(page), if (page == Page.HOME) PremiumUi.Tab.HOME else PremiumUi.Tab.SETTINGS)
+        shell.show(pages.getValue(page), when (page) { Page.HOME -> PremiumUi.Tab.HOME; Page.TRIPS -> PremiumUi.Tab.TRIPS; else -> PremiumUi.Tab.SETTINGS })
         render()
     }
 
     override fun onBackPressed() {
         when (currentPage) {
             Page.HOME -> super.onBackPressed()
-            Page.SETTINGS -> showPage(Page.HOME)
+            Page.SETTINGS, Page.TRIPS -> showPage(Page.HOME)
             else -> showPage(detailBackPage)
         }
     }
@@ -102,9 +118,18 @@ class MainActivity : Activity() {
         startActivity(Intent(this, ConnectionSettingsActivity::class.java).putExtra("section", section))
     }
 
-    private fun appearance() = VehicleAppearance.show(this, prefs) {
-        VehicleAppearance.display(carImage, it, true)
-        paintSummary.text = it.label
+    private fun appearance() = VehicleAppearance.show(this, prefs) { updateAppearance(true) }
+
+    private fun updateAppearance(animated: Boolean = false) {
+        val name = vehicleDisplayName(prefs.savedVehicleName)
+        val selection = prefs.vehicleSelection
+        if (carName.text.toString() != name) carName.text = name
+        if (carModel.text.toString() != selection.model.label) carModel.text = selection.model.label
+        if (profileName.text.toString() != name) profileName.text = name
+        val detail = "${selection.model.label} · ${selection.paint.label}"
+        if (profileDetails.text.toString() != detail) profileDetails.text = detail
+        VehicleAppearance.display(carImage, selection, animated)
+        VehicleAppearance.display(profileImage, selection, animated)
     }
 
     private fun layoutPolicy() = PremiumLayout(resources.configuration.screenWidthDp, resources.configuration.fontScale)
@@ -130,7 +155,8 @@ class MainActivity : Activity() {
         val name = DriveUi.column(this)
         carName = DriveUi.text(this, "", 26f, bold = true)
         name.addView(carName)
-        name.addView(DriveUi.text(this, "Model 3", 15f, p.muted))
+        carModel = DriveUi.text(this, "", 15f, p.muted)
+        name.addView(carModel)
         carImage = VehicleAppearance.image(this, p.bg).apply {
             isClickable = true; isFocusable = true
             setOnClickListener { appearance() }
@@ -140,7 +166,7 @@ class MainActivity : Activity() {
         val autoRow = DriveUi.row(this)
         autoRow.addView(PremiumUi.icon(this, "link"), LinearLayout.LayoutParams(DriveUi.dp(this, 26), DriveUi.dp(this, 26)).apply { rightMargin = DriveUi.dp(this@MainActivity, 12) })
         autoRow.addView(DriveUi.text(this, "Auto-connect", 16f), LinearLayout.LayoutParams(0, -2, 1f))
-        automatic = DriveUi.toggle(this, "Connect automatically to selected Tesla", prefs.automationEnabled) { checked ->
+        automatic = DriveUi.toggle(this, "Enable automatic Tesla actions", prefs.automationEnabled) { checked ->
             if (!updating) {
                 if (checked) startActivity(Intent(this, ConnectionSettingsActivity::class.java).putExtra("enable_monitor", true).putExtra("section", "connection"))
                 else NetworkControl.disableAutomation(this)
@@ -218,16 +244,50 @@ class MainActivity : Activity() {
     private fun settings(): LinearLayout {
         val root = PremiumUi.page(this)
         PremiumUi.title(this, root, "Settings")
-        val vehicle = DriveUi.card(this, root)
-        vehicle.addView(DriveUi.text(this, "Vehicle & Appearance", 18f, bold = true))
-        val row = DriveUi.setting(this, vehicle, "Vehicle appearance", prefs.vehiclePaint.label) { appearance() }
-        paintSummary = (row.getChildAt(0) as LinearLayout).getChildAt(1) as TextView
-        DriveUi.setting(this, vehicle, "Theme", prefs.theme.replaceFirstChar { it.uppercase() }) { preferences("appearance") }
-        val connection = DriveUi.card(this, root)
-        DriveUi.setting(this, connection, "Bluetooth & Connection", "Paired Tesla, automation and disconnect delay") { preferences("connection") }
-        DriveUi.setting(this, DriveUi.card(this, root), "Mobile Hotspot", "Auto-start, phone hotspot and assistance") { showPage(Page.HOTSPOT) }
-        DriveUi.setting(this, DriveUi.card(this, root), "Android Auto · Phone", "Receiver, display and manual setup") { showPage(Page.PHONE) }
-        DriveUi.setting(this, DriveUi.card(this, root), "Android Auto · Tesla", "Browser server, projection and local route") { showPage(Page.TESLA) }
+        val p = DriveUi.colors(this)
+        val vehicle = PremiumUi.compactCard(this, root).apply {
+            setPadding(DriveUi.dp(this@MainActivity, 5), DriveUi.dp(this@MainActivity, 4), DriveUi.dp(this@MainActivity, 10), DriveUi.dp(this@MainActivity, 4))
+            isClickable = true; isFocusable = true
+            setOnClickListener { preferences("appearance") }
+        }
+        val profile = DriveUi.row(this)
+        val stacked = resources.configuration.screenWidthDp < 340 || resources.configuration.fontScale > 1.3f
+        if (stacked) profile.orientation = LinearLayout.VERTICAL
+        profileImage = VehicleAppearance.image(this, p.card).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        profile.addView(profileImage, if (stacked) LinearLayout.LayoutParams(-1, DriveUi.dp(this, 100)) else LinearLayout.LayoutParams(0, DriveUi.dp(this, 100), 0.9f))
+        val profileRow = DriveUi.row(this).apply { minimumHeight = DriveUi.dp(this@MainActivity, 48) }
+        val labels = DriveUi.column(this).apply { setPadding(DriveUi.dp(this@MainActivity, 8), 0, 0, 0) }
+        profileName = DriveUi.text(this, "", 20f, bold = true)
+        profileDetails = DriveUi.text(this, "", 13f, p.muted)
+        labels.addView(profileName); labels.addView(profileDetails)
+        profileRow.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        profileRow.addView(PremiumUi.icon(this, "chevron", p.muted), LinearLayout.LayoutParams(DriveUi.dp(this, 22), DriveUi.dp(this, 22)))
+        profile.addView(profileRow, if (stacked) LinearLayout.LayoutParams(-1, -2) else LinearLayout.LayoutParams(0, -2, 1f))
+        vehicle.addView(profile, LinearLayout.LayoutParams(-1, -2))
+
+        val connection = PremiumUi.section(this, root, "Connectivity")
+        PremiumUi.navigationRow(this, connection, "Bluetooth & connection", "Vehicle pairing and auto-connect", "bluetooth") { preferences("connection") }
+        PremiumUi.navigationRow(this, connection, "Mobile Hotspot", "Automation and assistance", "wifi") { showPage(Page.HOTSPOT) }
+        val androidAuto = PremiumUi.section(this, root, "Android Auto")
+        PremiumUi.navigationRow(this, androidAuto, "Phone receiver", "Resolution and receiver options", "phone") { showPage(Page.PHONE) }
+        PremiumUi.navigationRow(this, androidAuto, "Tesla projection", "Browser server and auto-start", "projection") { showPage(Page.TESLA) }
+        return root
+    }
+
+    private fun tripsComingSoon(): LinearLayout {
+        val root = PremiumUi.page(this)
+        val palette = DriveUi.colors(this)
+        PremiumUi.title(this, root, "Trips")
+        val card = DriveUi.card(this, root)
+        card.gravity = android.view.Gravity.CENTER
+        DriveUi.gap(this, card, 24)
+        card.addView(PremiumUi.icon(this, "trips", palette.muted),
+            LinearLayout.LayoutParams(DriveUi.dp(this, 48), DriveUi.dp(this, 48)))
+        DriveUi.gap(this, card, 12)
+        card.addView(DriveUi.text(this, "Coming soon", 23f, bold = true).apply {
+            gravity = android.view.Gravity.CENTER
+        })
+        DriveUi.gap(this, card, 24)
         return root
     }
 
@@ -246,7 +306,8 @@ class MainActivity : Activity() {
         PremiumUi.divider(this, card)
         hotspotToggles += autoSwitch(card, prefs.autoHotspotEnabled, "Auto-start on Tesla Bluetooth", "Mobile Hotspot", ::changeHotspotAuto)
         val options = DriveUi.card(this, root)
-        DriveUi.setting(this, options, "Set up hotspot assistance", "Optional Settings-only Accessibility assistance") { HotspotController.setup(this) }
+        DriveUi.setting(this, options, "Allow hotspot while locked", "Modify system settings · direct control without opening Settings") { HotspotController.setup(this) }
+        DriveUi.setting(this, options, "Settings assistance fallback", "Optional Accessibility control while the phone is unlocked") { HotspotController.setupSettingsFallback(this) }
         DriveUi.setting(this, options, "Phone hotspot settings", "Open Android tethering settings") { startActivity(HotspotAssistance.settingsIntent(this)) }
         return root
     }
@@ -402,6 +463,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         intent.getStringExtra("screen_tab")?.let { value -> PremiumUi.Tab.entries.firstOrNull { it.name == value }?.let(::selectTab) }
+        openControlPage(intent.getStringExtra("screen_detail"))
         handleRepairIntent(intent)
     }
     private fun handleRepairIntent(intent: Intent) {
@@ -412,15 +474,12 @@ class MainActivity : Activity() {
     }
     private fun render() {
         if (!::pages.isInitialized) return
-        val name = vehicleDisplayName(prefs.savedVehicleName)
-        if (carName.text.toString() != name) carName.text = name
-        VehicleAppearance.display(carImage, prefs.vehiclePaint)
-        paintSummary.text = prefs.vehiclePaint.label
+        updateAppearance()
         handler.removeCallbacks(countdown)
         val state = AndroidAutoController.stateJson()
         val attention = DriveAssistance.needed(this)
         assistanceCard.visibility = if (attention) View.VISIBLE else View.GONE
-        assistanceDetail.text = "${DriveAssistance.neededDetail(this).orEmpty()}\nHotspot and managed server changes need this helper. Bluetooth monitoring can remain connected while these actions are blocked."
+        assistanceDetail.text = "${DriveAssistance.neededDetail(this).orEmpty()}\nManaged server changes and hotspot Settings fallback use this helper. Direct hotspot control has its own permission."
         val remaining = HubRuntime.shutdownAtElapsedMillis?.let { ((it - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0) + 999) / 1000 }
         updating = true
         automatic.isChecked = prefs.automationEnabled
@@ -432,7 +491,7 @@ class MainActivity : Activity() {
             HubRuntime.waitingForUnlock -> "Tesla connected · waiting for unlock" to StatusTone.WAITING
             HubRuntime.carConnected && attention -> "Tesla connected · action required" to StatusTone.WAITING
             HubRuntime.carConnected -> "Tesla connected" to StatusTone.ACTIVE
-            !prefs.autoTeslaAndroidAutoEnabled && !prefs.autoHotspotEnabled -> "Actions disabled" to StatusTone.INACTIVE
+            !prefs.hasAutomaticActions -> "Actions disabled" to StatusTone.INACTIVE
             HubRuntime.automationMonitorRunning -> "Waiting for your Tesla" to StatusTone.WAITING
             else -> "Monitoring needs attention" to StatusTone.ERROR
         }
@@ -482,7 +541,8 @@ class MainActivity : Activity() {
         val lastHotspotError = lastHotspotAction.takeIf {
             it.contains("could not", ignoreCase = true) || it.contains("did not open", ignoreCase = true) ||
                 it.contains("interrupted", ignoreCase = true) || it.contains("assistance disconnected", ignoreCase = true) ||
-                it.startsWith("Open phone Settings") || it == "Hotspot assistance disabled"
+                it.startsWith("Open phone Settings") || it.contains("failed", ignoreCase = true) ||
+                it.contains("permission was denied", ignoreCase = true) || it == "Hotspot assistance disabled"
         }
         val hotspotTone = when {
             HotspotController.busy -> StatusTone.WAITING
@@ -568,11 +628,19 @@ class MainActivity : Activity() {
         hotspotObserver = HotspotAssistance.observe(this) { render() }
         assistanceObserver = DriveAssistance.observe(this) { render() }
         ForceStopRecovery.onForeground(this)
-        if (prefs.automationEnabled && !HubRuntime.automationMonitorRunning && TeslaBluetoothMonitor.hasPermission(this)) NetworkControl.resumeMonitoring(this)
+        if (prefs.automationEnabled && TeslaBluetoothMonitor.hasPermission(this) &&
+            !HubRuntime.automationMonitorRunning)
+            NetworkControl.resumeMonitoring(this)
         render()
     }
     override fun onResume() {
         super.onResume()
+        val directReady = DirectHotspot.available(this)
+        if (directHotspotReady != null && directHotspotReady != directReady) {
+            directHotspotReady = directReady
+            if (::prefs.isInitialized && prefs.automationEnabled) NetworkControl.settingsChanged(this)
+        }
+        directHotspotReady = directReady
         if (::prefs.isInitialized && theme != prefs.theme) recreate() else render()
     }
     override fun onStop() {

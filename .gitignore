@@ -28,3 +28,12 @@ diagnostics/
 screenshots/
 recordings/
 local-data/
+key.properties
+keystore.properties
+signing.properties
+client_secret*.json
+google-services.json
+*.dpapi
+*.sqlite*
+*.db
+*.db-*

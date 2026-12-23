@@ -8,8 +8,8 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 
 object HotspotAssistance {
-    // The SDK's public TetheringManager API is API 36; older normal
-    // apps cannot control internet-sharing tethering with its privileged system APIs.
+    // DirectHotspot uses the request-based tethering interface exposed by the OPPO's
+    // Android network module with WRITE_SETTINGS. Unknown builds retain this fallback.
     // LocalOnlyHotspot provides no upstream internet and does not meet this project's needs.
     fun settingsIntent(context: Context): Intent {
         val direct = Intent("android.settings.TETHER_SETTINGS")

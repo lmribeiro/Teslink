@@ -2,7 +2,7 @@
 
 ## Hotspot automation does not run
 
-Confirm manual internet sharing works in the phone's Settings. Check **Connection & preferences** for the selected classic Bluetooth pairing, automation switches, and live Drive assistance status. A saved permission preference does not prove Android has connected the service. Use **Restore Drive assistance** when the service is disabled. Other OEM layouts may require the [device adaptation guide](DEVICE_COMPATIBILITY.md).
+Confirm manual internet sharing works in the phone's Settings. Check **Bluetooth & connection** for the selected classic Bluetooth pairing and automation switches. Open **Mobile Hotspot → Allow hotspot while locked** to check Modify system settings access. When the direct tethering interface is unavailable, check live Drive assistance status and restore Accessibility if the service is disabled. Other OEM layouts may require the [device adaptation guide](DEVICE_COMPATIBILITY.md).
 
 ## Tesla cannot reach the launcher
 

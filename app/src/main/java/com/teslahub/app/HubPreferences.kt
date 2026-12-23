@@ -8,15 +8,21 @@ class HubPreferences(context: Context) {
     val carAddress: String? get() = store.getString("car_address", null)
     val carName: String get() = store.getString("car_name", "Selected Tesla") ?: "Selected Tesla"
     val savedVehicleName: String? get() = store.getString("car_name", null)
-    var vehiclePaint: VehiclePaint
-        get() = VehiclePaint.fromKey(store.getString("vehicle_paint", null))
-        set(value) { store.edit().putString("vehicle_paint", value.key).apply() }
+    var vehicleSelection: VehicleSelection
+        get() = VehicleSelection.fromKeys(store.getString("vehicle_model", null), store.getString("vehicle_paint", null))
+        set(value) {
+            store.edit().putString("vehicle_model", value.model.key).putString("vehicle_paint", value.paint.key).apply()
+        }
     var browserAudio: Boolean
         get() = store.getBoolean("tesla_browser_audio", false)
         set(value) { store.edit().putBoolean("tesla_browser_audio", value).apply() }
     var automationEnabled: Boolean
         get() = store.getBoolean("automation_enabled", false)
-        set(value) { store.edit().putBoolean("automation_enabled", value).apply(); publish() }
+        set(value) {
+            val changes = store.edit().putBoolean("automation_enabled", value)
+            changes.apply()
+            publish()
+        }
     var graceSeconds: Int
         get() = store.getInt("grace_seconds", 60).coerceIn(10, 600)
         set(value) { require(value in 10..600); store.edit().putInt("grace_seconds", value).apply(); publish() }
@@ -24,8 +30,8 @@ class HubPreferences(context: Context) {
         get() = store.getBoolean("stop_on_disconnect", true)
         set(value) { store.edit().putBoolean("stop_on_disconnect", value).apply(); publish() }
 
-    // The old phone auto-start consent does not authorize starting a browser server.
     init {
+        // The old phone auto-start consent does not authorize starting a browser server.
         if (store.contains("android_auto_enabled") || store.contains("hotspot_enabled")) {
             val migration = store.edit().remove("android_auto_enabled").remove("hotspot_enabled")
             if (!store.contains("autoHotspotEnabled")) {
@@ -40,6 +46,8 @@ class HubPreferences(context: Context) {
     var autoHotspotEnabled: Boolean
         get() = store.getBoolean("autoHotspotEnabled", false)
         set(value) { store.edit().putBoolean("autoHotspotEnabled", value).apply() }
+    val hasAutomaticActions: Boolean
+        get() = autoHotspotEnabled || autoTeslaAndroidAutoEnabled
     var resumeAfterBoot: Boolean
         get() = store.getBoolean("resume_after_boot", true)
         set(value) { store.edit().putBoolean("resume_after_boot", value).apply() }
@@ -114,7 +122,8 @@ class HubPreferences(context: Context) {
 
     fun publish() {
         HubRuntime.automationEnabled = automationEnabled
-        HubRuntime.hotspotStrategy = if (hotspotAutomationApproved) "Opt-in OPPO Settings assistance" else "System tethering settings"
+        HubRuntime.hotspotStrategy = if (DirectHotspot.available(contextForVersion)) "Direct Android tethering · works while locked"
+            else if (hotspotAutomationApproved) "Opt-in OPPO Settings assistance · unlock required" else "System tethering settings"
         HubRuntime.carSelected = carAddress != null
         HubRuntime.disconnectGraceSeconds = graceSeconds
         HubRuntime.stopOnDisconnect = stopOnDisconnect

@@ -8,7 +8,7 @@ Canvas playback keeps up to 24 MiB, 3,600 pictures or 120 seconds of compressed 
 
 Bluetooth is the default audio output. When browser audio is selected before session startup, the receiver advertises PCM media, speech and system sinks. The two apps negotiate PCM forwarding through the existing pipe. Web Audio schedules those tracks against the video timestamp origin and cancels outstanding audio on pause, seek and disconnect.
 
-A same-origin launch POST from the active Wi-Fi tether subnet claims the first browser session and starts or joins the receiver. An address-bound HttpOnly cookie authorizes subsequent stream and input requests. Stopping the launcher or choosing Switch browser revokes the cookie. The stream endpoint checks the request origin. HTTP and WebSocket traffic on the verified link-local route is cleartext. A production TLS path requires a trusted hostname resolving to the phone from the car or a supported way to provision trust on that browser. [CA/Browser Forum TLS requirements](https://cabforum.org/working-groups/server/baseline-requirements/requirements/)
+The default launcher view automatically opens projection. A same-origin launch POST from the active Wi-Fi tether subnet claims the first browser session and starts or joins the receiver. An address-bound HttpOnly cookie authorizes subsequent stream and input requests. Stopping the launcher or choosing Switch browser revokes the cookie. The stream endpoint checks the request origin. HTTP and WebSocket traffic on the verified link-local route is cleartext. A production TLS path requires a trusted hostname resolving to the phone from the car or a supported way to provision trust on that browser. [CA/Browser Forum TLS requirements](https://cabforum.org/working-groups/server/baseline-requirements/requirements/)
 
 ## Phase B headless receiver
 
@@ -25,7 +25,7 @@ The controller is a library in the Open Headunit application and uses its direct
 ```mermaid
 flowchart LR
  B[Selected Tesla classic Bluetooth] --> M[AutomationService]
- M -->|hotspot enabled| H[OPPO tethering assistance]
+ M -->|hotspot enabled| H[Direct tethering or Settings assistance]
  M -->|Tesla mode enabled| N[NetworkControl]
  U[Manual controls] --> H
  U --> N
@@ -40,7 +40,7 @@ flowchart LR
 
 ## Connection lifecycle
 
-TeslaBluetoothMonitor observes classic ACL, A2DP, HFP and adapter changes for the selected device. AutomationService applies the existing master switch and independent hotspot and Tesla flags. Boot and app replacement recheck the saved opt-in. The phone receiver has no Bluetooth start or stop action. The scoped hotspot Settings task can wait for unlock without delaying the browser server.
+TeslaBluetoothMonitor observes classic ACL, A2DP, HFP and adapter changes for the selected device. AutomationService applies the existing master switch and independent hotspot and Tesla flags. Boot and app replacement recheck the saved opt-in. The phone receiver has no Bluetooth start or stop action. Direct hotspot control can run while locked. The scoped Settings fallback can wait for unlock without delaying the browser server.
 
 ConnectionSession uses elapsed time, with its active flag and disconnect timestamp saved against the Android boot count. Reconnect cancels pending shutdown. Manual stops suppress the individual action through the trip, including settings refresh and service recreation. Automatic cleanup checks ownership. A manual or preexisting hotspot and a manually started browser launcher survive disconnect. Android and ColorOS can still terminate or block services. Device qualification is recorded separately.
 
@@ -50,11 +50,13 @@ HubService binds private physical interfaces. LocalRouteService adds 169.254.77.
 
 ## Hotspot assistance
 
+DirectHotspot prefers Android's request-based TetheringManager interface when it is available and the user allows Modify system settings. It controls only Wi-Fi internet sharing and confirms the observed tether interface state. Requests have a bounded deadline, and a partial wake lock covers only an active request or a pending shutdown countdown for a hotspot owned by Teslink. Reconnect cancels cleanup or queues a fresh start after an in-flight stop. Missing permission or unavailable interfaces fall back to unlocked Settings assistance.
+
 Optional, individually approved Accessibility service, protected by BIND_ACCESSIBILITY_SERVICE. No exported request channel. XML filters events to com.android.settings, com.oplus.wirelesssettings and com.google.android.projection.gearhead. Hotspot and headunit tasks require separate consent and package checks before reading the pending task's Settings root. It performs no idle screen inspection, credential collection, global gestures or remote screen transport. Logs contain action outcomes only, never screen content.
 
 Supported OPPO/ColorOS layout: Hotspot pessoal row, main com.oplus.wirelesssettings:id/switchWidget, and Definições do hotspot page marker. The clicked ancestor must contain that main switch. Auto-off/USB/Bluetooth/Ethernet switches are excluded. One toggle click, checked-state confirmation, 12-second timeout; stale events never toggle twice. English labels are recognized. Unknown OEM layouts stay manual. See [the device compatibility guide](DEVICE_COMPATIBILITY.md) for adapting the matcher.
 
-An unclicked automatic request cancels on disconnect/feature disable; a dispatched click is observed to retain ownership. Off-to-on automatic confirmation stores ownership. Preexisting hotspot and manual controls stay manual. External manual off/on during an owned session cannot be inferred without continuously observing Settings; use Teslink manual controls to take ownership or disable automation first. Locked shutdown waits for unlock and may need manual recovery if access was revoked.
+An unclicked automatic request cancels on disconnect/feature disable; a dispatched click is observed to retain ownership. Off-to-on automatic confirmation stores ownership. Preexisting hotspot and manual controls stay manual. External manual off/on during an owned session cannot be inferred without continuously observing Settings; use Teslink manual controls to take ownership or disable automation first. When direct tethering is unavailable, the Settings fallback waits for unlock.
 
 ## Receiver and battery
 

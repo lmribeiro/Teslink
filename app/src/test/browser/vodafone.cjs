@@ -35,8 +35,9 @@ async function main() {
       await page.route(/\/api\/(state|report|ping)$/, route => route.fulfill({json:{}}));
       const live = !!process.env.TESLINK_LIVE_DEMOS;
       if (!live) await page.route('https://**/*', route => route.abort());
-      await page.goto('http://' + host + ':' + port);
-      await page.locator('#vodafone').click();
+      await page.goto('http://' + host + ':' + port + '/?diagnostics=vodafone');
+      assert(await page.locator('#vodafone-panel').isVisible());
+      assert(await page.locator('#projection').isHidden());
       assert(await page.locator('#tv-play').isDisabled());
       await page.locator('#tv-parked').check();
       await page.locator('#tv-advanced').click();
@@ -83,7 +84,7 @@ async function main() {
       assert.match((await report(page)).tests['Live TV · TV Câmara'].detail, /Stopped/);
       await page.locator('#tv-provider-observation').evaluate(el => { el.value = 'WF052 before sign-in'; el.dispatchEvent(new Event('change')); });
       await page.reload();
-      await page.locator('#vodafone').click();
+      assert(await page.locator('#vodafone-panel').isVisible());
       const restored = await report(page);
       assert.equal(restored.tests['VP9'].status, 'PASS');
       assert.match(restored.finding, /WF052 appeared before sign-in/);

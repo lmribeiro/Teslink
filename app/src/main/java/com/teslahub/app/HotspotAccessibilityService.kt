@@ -85,7 +85,7 @@ class HotspotAccessibilityService : AccessibilityService() {
         }
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() !in SETTINGS_PACKAGES) return
-        // Only the supported OPPO/ColorOS layout is operated. Other OEM layouts stay manual.
+        // Only this qualified OPPO layout is operated. Other OEM layouts stay manual.
         if (root.packageName.toString() != "com.oplus.wirelesssettings") return
         val titles = root.findAccessibilityNodeInfosByViewId("android:id/title")
         val title = titles.singleOrNull { it.text?.toString() in HOTSPOT_LABELS } ?: return

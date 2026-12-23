@@ -12,22 +12,37 @@ class VehiclePaintTest {
         assertEquals(VehiclePaint.STEALTH_GREY, VehiclePaint.fromKey("old_unknown_paint"))
     }
 
-    @Test fun allSixSavedKeysRoundTripWithoutUsingDisplayName() {
+    @Test fun stablePaintKeysRoundTripWithoutUsingDisplayName() {
         val paints = VehiclePaint.entries
-        assertEquals(6, paints.size)
-        assertEquals(6, paints.map { it.key }.toSet().size)
+        assertEquals(7, paints.size)
+        assertEquals(7, paints.map { it.key }.toSet().size)
         for (paint in paints) {
             assertEquals(paint, VehiclePaint.fromKey(paint.key))
-            assertEquals("vehicles/${paint.key}.jpg", paint.asset)
         }
+    }
+
+    @Test fun legacySelectionAndModelChangesPreserveCompatiblePaint() {
+        assertEquals(VehicleSelection(VehicleModel.MODEL_3, VehiclePaint.STEALTH_GREY), VehicleSelection.fromKeys(null, null))
+        val legacy = VehicleSelection.fromKeys(null, "ultra_red")
+        assertEquals(VehicleSelection(VehicleModel.MODEL_3, VehiclePaint.ULTRA_RED), legacy)
+        assertEquals("vehicles/ultra_red.jpg", legacy.asset)
+        assertEquals(VehicleSelection(VehicleModel.MODEL_Y, VehiclePaint.ULTRA_RED), legacy.withModel(VehicleModel.MODEL_Y))
+        assertEquals(VehicleSelection(VehicleModel.MODEL_3, VehiclePaint.STEALTH_GREY),
+            VehicleSelection(VehicleModel.MODEL_Y, VehiclePaint.COASTAL_BLUE).withModel(VehicleModel.MODEL_3))
+        assertEquals(VehiclePaint.STEALTH_GREY, VehicleSelection.fromKeys("model_3", "coastal_blue").paint)
+        assertEquals(VehiclePaint.STEALTH_GREY, VehicleSelection.fromKeys("model_y", "unknown").paint)
+        assertEquals(6, VehicleModel.MODEL_3.paints.size)
+        assertEquals(7, VehicleModel.MODEL_Y.paints.size)
     }
 
     @Test fun bundledRendersHaveJpegHeadersAndSameSize() {
         val assetRoot = File("src/main/assets")
         assertTrue("Vehicle image directory missing", assetRoot.isDirectory)
-        val dimensions = VehiclePaint.entries.map { paint ->
-            val file = File(assetRoot, paint.asset)
-            assertTrue("Missing ${paint.asset}", file.isFile)
+        val selections = VehicleModel.entries.flatMap { model -> model.paints.map { VehicleSelection(model, it) } }
+        assertEquals(13, selections.map { it.asset }.toSet().size)
+        val dimensions = selections.map { selection ->
+            val file = File(assetRoot, selection.asset)
+            assertTrue("Missing ${selection.asset}", file.isFile)
             assertTrue("Unexpectedly large image: ${file.length()}", file.length() in 1..150_000)
             jpegDimensions(file)
         }.toSet()

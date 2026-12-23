@@ -9,6 +9,7 @@
   var capabilityPromise = null;
   var reportTimer = null;
   var toastTimer = null;
+  var vodafoneResearch = new URLSearchParams(location.search).get('diagnostics') === 'vodafone';
 
   function byId(id) { return document.getElementById(id); }
   function showToast(message) {
@@ -804,9 +805,6 @@
     var panel = byId('projection-panel');
     if (panel.requestFullscreen && document.fullscreenEnabled) panel.requestFullscreen().catch(function () {});
   });
-  byId('vodafone').addEventListener('click', function () {
-    showView('diagnostics'); byId('vodafone-panel').scrollIntoView();
-  });
   byId('open-vodafone').addEventListener('click', function () { openUrl('vodafone'); });
   byId('refresh').addEventListener('click', function () { sendReport(); });
   byId('save-settings').addEventListener('click', function () {
@@ -820,7 +818,13 @@
     urls = Object.assign({}, defaults); fillSettings(); byId('settings-result').textContent = 'Default destinations restored.';
   });
   byId('download-report').addEventListener('click', downloadReport);
-  fillSettings(); render(); sendReport();
+  byId('website-settings').hidden = !vodafoneResearch;
+  byId('vodafone-panel').hidden = !vodafoneResearch;
+  fillSettings();
+  render();
+  showView(vodafoneResearch ? 'diagnostics' : 'projection');
+  if (vodafoneResearch) byId('vodafone-panel').scrollIntoView();
+  sendReport();
   setInterval(function () {
     fetch('/api/ping', { method: 'POST', cache: 'no-store' }).then(refreshState, refreshState);
   }, 5000);

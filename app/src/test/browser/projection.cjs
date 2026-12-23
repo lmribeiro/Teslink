@@ -41,7 +41,8 @@ async function run() {
   const sockets = new wsServer({noServer:true});
   const httpServer = http.createServer((req, res) => {
     if (req.url.startsWith('/api/')) { res.end('{}'); return; }
-    const name = req.url === '/' ? 'index.html' : req.url.slice(1);
+    const requestPath = new URL(req.url, 'http://localhost').pathname;
+    const name = requestPath === '/' ? 'index.html' : requestPath.slice(1);
     if (name.includes('..')) { res.writeHead(404).end(); return; }
     const type = {js:'application/javascript', mjs:'application/javascript', wasm:'application/wasm',
       html:'text/html', css:'text/css'}[name.split('.').pop()];
@@ -82,7 +83,7 @@ async function run() {
     browser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless:true,
       args:['--no-proxy-server', '--host-resolver-rules=MAP teslink.test 127.0.0.1']});
     const source = await browser.newPage();
-    await source.goto(origin);
+    await source.goto(origin + '?diagnostics=vodafone');
     const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin/java') : 'java';
     for (const fullSize of [false, true]) {
       const input = await source.evaluate(encode, fullSize);
@@ -116,11 +117,12 @@ async function run() {
           return start.apply(this, args);
         };
       }, mode);
-      await page.goto(mode.startsWith('WASM') ? origin.replace('127.0.0.1', 'teslink.test') : origin);
-      if (mode.startsWith('WASM')) assert(await page.evaluate(() => !isSecureContext && typeof VideoDecoder === 'undefined'));
       const opened = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/projection/open'));
-      await page.locator('#android-auto').click();
+      await page.goto(mode.startsWith('WASM') ? origin.replace('127.0.0.1', 'teslink.test') : origin);
       await opened;
+      if (mode.startsWith('WASM')) assert(await page.evaluate(() => !isSecureContext && typeof VideoDecoder === 'undefined'));
+      assert(await page.locator('#projection').isVisible(), 'Projection must start without a launcher tap');
+      assert(await page.locator('#home').isHidden());
       assert(await page.evaluate(() => {
         const bounds = document.querySelector('#projection-surface').getBoundingClientRect();
         return bounds.left === 0 && bounds.top === 0 && bounds.width === innerWidth && bounds.height === innerHeight;
@@ -164,6 +166,10 @@ async function run() {
       await page.getByRole('button', {name:'Exit fullscreen'}).click();
       await page.locator('#projection .back').click();
       assert.equal(await page.locator('#projection-canvas canvas').count(), 0);
+      assert.equal(await page.getByRole('button', {name:'Vodafone TV'}).count(), 0);
+      assert(await page.locator('#website-settings').isHidden());
+      await page.locator('#home [data-view="diagnostics"]').click();
+      assert(await page.locator('#vodafone-panel').isHidden());
       assert.deepEqual(errors, []);
       await page.close();
       console.log(mode + ' passed');
@@ -171,8 +177,9 @@ async function run() {
     testLayout = true;
     const page = await browser.newPage({viewport:{width:1256, height:706}});
     await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.resolve(); });
+    const opened = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/projection/open'));
     await page.goto(origin);
-    await page.locator('#android-auto').click();
+    await opened;
     const sizes = [[1256,706,0],[773,601,176],[773,601,256],[1256,706,0]];
     for (const [index, [width, height, inset]] of sizes.entries()) {
       await page.setViewportSize({width,height});
@@ -214,6 +221,19 @@ async function run() {
     }
     await page.close();
     console.log('Compact and expanded video geometry and touches passed');
+
+    // Transient network errors on the initial launch must retry the launch itself.
+    const retryPage = await browser.newPage();
+    let launchRequests = 0;
+    await retryPage.route('**/api/projection/open', route => {
+      launchRequests++;
+      return launchRequests === 1 ? route.abort() : route.continue();
+    });
+    await retryPage.goto(origin);
+    await retryPage.waitForFunction(() => TeslinkProjection.diagnostics().presentedFrames > 12);
+    assert.equal(launchRequests, 2);
+    await retryPage.close();
+    console.log('Automatic launch recovered from a transient network failure');
   } finally {
     if (browser) await browser.close();
     for (const socket of sockets.clients) socket.terminate();

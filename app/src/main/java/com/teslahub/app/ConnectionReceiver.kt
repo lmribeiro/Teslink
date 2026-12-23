@@ -16,7 +16,7 @@ class ConnectionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = HubPreferences(context).apply { publish() }
         if (!prefs.automationEnabled || prefs.carAddress == null || !TeslaBluetoothMonitor.hasPermission(context)) return
-        if (!prefs.autoTeslaAndroidAutoEnabled && !prefs.autoHotspotEnabled) return
+        if (!prefs.hasAutomaticActions) return
         if (intent.action == Intent.ACTION_BOOT_COMPLETED && !prefs.resumeAfterBoot) return
         if (intent.action == BluetoothDevice.ACTION_ACL_CONNECTED) {
             val device = TeslaBluetoothMonitor.device(intent) ?: return

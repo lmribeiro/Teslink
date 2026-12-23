@@ -5,7 +5,7 @@ import android.content.*
 import android.os.*
 import androidx.core.content.ContextCompat
 
-/** One event-driven Tesla monitor. There is no recurring idle timer, scan or wake lock. */
+/** One event-driven Tesla monitor. No recurring idle timer, scan or standby wake lock. */
 class AutomationService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var monitor: TeslaBluetoothMonitor? = null
@@ -19,10 +19,17 @@ class AutomationService : Service() {
     private var hotspotObserver: AutoCloseable? = null
     private var unlockObserver: AutoCloseable? = null
     private var assistanceReady = false
+    private var hotspotShutdownWake: PowerManager.WakeLock? = null
     private val deadline = Runnable { evaluate() }
     private val events = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != DriveEvents.ENGINE) return
+            val current = HubPreferences(this@AutomationService)
+            if (intent.getBooleanExtra(DriveEvents.HOTSPOT_STOPPED, false) && DirectHotspotPolicy.restartAfterStop(
+                    current.automationEnabled, current.autoHotspotEnabled, HubRuntime.carConnected, current.suppressed(DriveActionGate.Action.HOTSPOT))) {
+                // A reconnect during an in-flight stop must get a fresh absolute start.
+                actions.retryAfterSetupFailure(DriveActionGate.Action.HOTSPOT, locked = false)
+            }
             if (intent.getBooleanExtra(DriveEvents.TESLA_LOCKED_SETUP, false) && HubRuntime.carConnected) {
                 val prefs = HubPreferences(this@AutomationService)
                 if (prefs.autoTeslaAndroidAutoEnabled && prefs.manageHeadunitServer &&
@@ -66,7 +73,7 @@ class AutomationService : Service() {
         startForeground(3, notification("Waiting for Tesla"))
         val prefs = HubPreferences(this).apply { publish() }
         if (!prefs.automationEnabled || prefs.carAddress == null || !TeslaBluetoothMonitor.hasPermission(this) ||
-            !prefs.autoTeslaAndroidAutoEnabled && !prefs.autoHotspotEnabled) {
+            !prefs.hasAutomaticActions) {
             stopSelf(); return START_NOT_STICKY
         }
         if (monitor == null || address != prefs.carAddress) {
@@ -88,7 +95,7 @@ class AutomationService : Service() {
     private fun evaluate() {
         if (!HubRuntime.automationMonitorRunning) return
         val prefs = HubPreferences(this)
-        if (!prefs.automationEnabled || !prefs.autoTeslaAndroidAutoEnabled && !prefs.autoHotspotEnabled) { stopSelf(); return }
+        if (!prefs.automationEnabled || !prefs.hasAutomaticActions) { stopSelf(); return }
         val now = SystemClock.elapsedRealtime()
         val previousActive = session.active
         val previousDisconnect = session.disconnectedAt
@@ -117,7 +124,8 @@ class AutomationService : Service() {
         }
         if (HubRuntime.carConnected) {
             if (actions.claim(DriveActionGate.Action.HOTSPOT, prefs.autoHotspotEnabled,
-                    PhoneUnlockMonitor.locked(this), HotspotController.busy, prefs.suppressed(DriveActionGate.Action.HOTSPOT))) {
+                    DirectHotspotPolicy.requiresUnlock(PhoneUnlockMonitor.locked(this), HotspotController.canRunLocked(this)),
+                    HotspotController.busy, prefs.suppressed(DriveActionGate.Action.HOTSPOT))) {
                 HotspotController.request(this, true, true) { problem ->
                     if (problem != null && PhoneUnlockMonitor.locked(this)) actions.deferUntilUnlock(DriveActionGate.Action.HOTSPOT)
                 }
@@ -130,6 +138,8 @@ class AutomationService : Service() {
         }
         HubRuntime.waitingForUnlock = HubRuntime.carConnected && actions.awaitingUnlock
         val remaining = session.remainingSeconds(now, prefs.graceSeconds * 1000L)
+        updateHotspotShutdownWake(DirectHotspotPolicy.shutdownWakeMillis(remaining, prefs.automaticHotspotOwned,
+            prefs.stopOnDisconnect, DirectHotspot.available(this)))
         HubRuntime.shutdownRemainingSeconds = remaining
         HubRuntime.shutdownAtElapsedMillis = remaining?.let { now + it * 1000L }
         handler.removeCallbacks(deadline)
@@ -144,13 +154,32 @@ class AutomationService : Service() {
         val text = if (HubRuntime.waitingForUnlock) "Unlock your phone; enabled actions will continue while Tesla is connected"
         else if (DriveAssistance.needed(this)) DriveAssistance.neededDetail(this).orEmpty() else HubRuntime.automationLastError ?: when {
             remaining != null && prefs.stopOnDisconnect -> "Tesla disconnected; automatic actions end in ${remaining}s"
-            HubRuntime.carConnected -> if (prefs.autoTeslaAndroidAutoEnabled && NetworkControl.launcherOwner != null) AndroidAutoController.teslaLabel() else HotspotController.label(this)
+            HubRuntime.carConnected -> when {
+                prefs.autoTeslaAndroidAutoEnabled && NetworkControl.launcherOwner != null -> AndroidAutoController.teslaLabel()
+                prefs.autoHotspotEnabled -> HotspotController.label(this)
+                else -> "Tesla connected"
+            }
             else -> "Waiting for your Tesla · no scanning or idle polling"
         }
         if (text != notificationText) {
             notificationText = text; getSystemService(NotificationManager::class.java).notify(3, notification(text))
         }
         DriveEvents.changed(this)
+    }
+    private fun updateHotspotShutdownWake(timeoutMillis: Long?) {
+        if (timeoutMillis == null) {
+            hotspotShutdownWake?.let { if (it.isHeld) it.release() }
+            return
+        }
+        // Only a pending disconnect deadline for our own hotspot keeps the CPU awake.
+        // Reconnect, stop, disabling automation and onDestroy release it immediately.
+        try {
+            val wake = hotspotShutdownWake ?: getSystemService(PowerManager::class.java).newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK, "Teslink:HotspotDisconnect").apply {
+                setReferenceCounted(false); hotspotShutdownWake = this
+            }
+            wake.acquire(timeoutMillis)
+        } catch (_: SecurityException) { HubRuntime.automationLastError = "Android denied timed hotspot cleanup; check app permissions" }
     }
     private fun notification(text: String): Notification {
         val open = PendingIntent.getActivity(this, 31, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -167,6 +196,7 @@ class AutomationService : Service() {
         return builder.build()
     }
     override fun onDestroy() {
+        updateHotspotShutdownWake(null)
         hotspotObserver?.close(); hotspotObserver = null
         assistanceObserver?.close(); assistanceObserver = null
         unlockObserver?.close(); unlockObserver = null

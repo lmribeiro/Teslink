@@ -146,7 +146,7 @@
     clearTimeout(timer); clearTimeout(retry);
     if (!selected) return;
     report('reconnecting');
-    retry = setTimeout(function () { connect(false); }, Math.min(10000, 750 * Math.pow(2, attempts++)));
+    retry = setTimeout(function () { connect(!authorized); }, Math.min(10000, 750 * Math.pow(2, attempts++)));
   }
 
   function armDeadline(socket) {

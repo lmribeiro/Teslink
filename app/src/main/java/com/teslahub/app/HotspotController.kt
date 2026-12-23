@@ -7,14 +7,19 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 
-/** Same-app, explicitly approved Settings assistance. No exported command channel. */
+/** Prefer direct app-permission tethering; retain the approved unlocked Settings fallback. */
 object HotspotController {
     internal var service: HotspotAccessibilityService? = null
-    val busy: Boolean get() = service?.busy == true
+    val busy: Boolean get() = DirectHotspot.busy || service?.busy == true
     // Readiness comes from Android's actual permission-protected connection.
     // UI automation tools can temporarily suppress/unbind Accessibility services.
-    fun available(context: Context): Boolean = DriveAssistance.state(context, HubPreferences(context).hotspotAutomationApproved) == DriveAssistanceState.READY
+    fun available(context: Context): Boolean = DirectHotspot.available(context) || settingsAvailable(context)
+    fun canRunLocked(context: Context) = DirectHotspot.available(context)
+    private fun settingsAvailable(context: Context) = DriveAssistance.state(context, HubPreferences(context).hotspotAutomationApproved) == DriveAssistanceState.READY
     fun setup(activity: Activity) {
+        DirectHotspot.setup(activity)
+    }
+    fun setupSettingsFallback(activity: Activity) {
         AlertDialog.Builder(activity).setTitle("Optional hotspot assistance")
             .setMessage("Teslink briefly opens OPPO Settings and changes only Personal Hotspot during a requested action. It stays idle otherwise, does not collect screen content and cannot unlock the phone.\n\nEnable Teslink · Drive assistance in Accessibility settings. This approves hotspot assistance only; Android Auto settings assistance has a separate opt-in.")
             .setNegativeButton("Cancel", null)
@@ -27,13 +32,16 @@ object HotspotController {
         val prefs = HubPreferences(context)
         if (automatic && !enable && !prefs.automaticHotspotOwned) { done(null); return }
         val error = when {
-            !available(context) -> DriveAssistance.problem(context, prefs.hotspotAutomationApproved)
-            context.getSystemService(KeyguardManager::class.java).isKeyguardLocked -> "Unlock the phone to change its hotspot"
             automatic && enable && (!prefs.automationEnabled || !prefs.autoHotspotEnabled || !HubRuntime.carConnected || prefs.suppressed(DriveActionGate.Action.HOTSPOT)) -> "Hotspot start cancelled"
+            busy -> "A hotspot or Settings change is already in progress"
+            DirectHotspot.available(context) -> null
+            !settingsAvailable(context) -> DriveAssistance.problem(context, prefs.hotspotAutomationApproved)
+            context.getSystemService(KeyguardManager::class.java).isKeyguardLocked -> "Unlock the phone, or allow direct hotspot control in Mobile Hotspot settings"
             else -> null
         }
         if (error != null) { HubRuntime.hotspotDetail = error; DriveEvents.changed(context); done(error); return }
-        service!!.request(enable, automatic, done)
+        if (DirectHotspot.available(context)) DirectHotspot.request(context, enable, automatic, done)
+        else service!!.request(enable, automatic, done)
     }
     fun cancelAutomaticStart() { service?.cancelAutomaticStart() }
     fun manual(activity: Activity, on: Boolean) {
@@ -64,6 +72,8 @@ object HotspotController {
             request(context, false, true)
     }
     fun label(context: Context): String = when {
+        DirectHotspot.busy -> HubRuntime.hotspotDetail
+        DirectHotspot.available(context) -> DirectHotspot.label(context)
         service?.busy == true -> HubRuntime.hotspotDetail
         !available(context) -> DriveAssistance.problem(context, HubPreferences(context).hotspotAutomationApproved).orEmpty()
         HubRuntime.hotspotDetail == "Hotspot is off" -> "Last confirmed off in Settings"

@@ -9,6 +9,7 @@ class PremiumLayoutTest {
         assertFalse(compact.overlaidVehicle)
         assertFalse(compact.inlineQuickActions)
         assertEquals(3, compact.paintColumns)
+        assertEquals(4, compact.modelYColorsPerRow)
     }
 
     @Test fun typicalPhoneUsesReferenceLayout() {
@@ -16,6 +17,8 @@ class PremiumLayoutTest {
         assertTrue(phone.overlaidVehicle)
         assertTrue(phone.inlineQuickActions)
         assertEquals(6, phone.paintColumns)
+        assertEquals(4, phone.modelYColorsPerRow)
+        assertEquals(7, PremiumLayout(430, 1f).modelYColorsPerRow)
     }
 
     @Test fun standard360DpPhoneKeepsQuickActionsInline() {
@@ -29,11 +32,13 @@ class PremiumLayoutTest {
         assertFalse(largeText.overlaidVehicle)
         assertFalse(largeText.inlineQuickActions)
         assertEquals(3, largeText.paintColumns)
+        assertEquals(4, largeText.modelYColorsPerRow)
     }
 
     @Test fun showcaseUsesTheSavedNicknameWithoutRepeatingTheModel() {
-        assertEquals("Gervásio", vehicleDisplayName(null))
-        assertEquals("Gervásio", vehicleDisplayName("Tesla Model 3 Gervásio"))
+        assertEquals("Your Tesla", vehicleDisplayName(null))
+        assertEquals("Demo car", vehicleDisplayName("Tesla Model 3 Demo car"))
+        assertEquals("Roadrunner", vehicleDisplayName("Tesla Model Y Roadrunner"))
         assertEquals("My electric car", vehicleDisplayName("My electric car"))
         assertEquals("Tesla Model 3", vehicleDisplayName("Tesla Model 3"))
     }
