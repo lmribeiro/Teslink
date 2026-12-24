@@ -36,6 +36,7 @@ object AndroidAutoController {
         app = context.applicationContext; engine = value
         unlockObserver?.close()
         unlockObserver = PhoneUnlockMonitor.observe(context) {
+            HeadunitServerController.onUnlock(context.applicationContext)
             retryServerCleanup(context.applicationContext)
         }
     }
@@ -192,6 +193,7 @@ object AndroidAutoController {
             if (!starting && HubPreferences(context).headunitServerOwned &&
                 !state.optBoolean("connected") && !state.getJSONObject("session").optBoolean("serviceRunning")) pendingServerStop = true
             checkServerCleanup()
+            HeadunitServerController.resumeUnlockCheck(context)
         }
     }
     fun retryServerCleanup(context: Context) {
@@ -208,8 +210,9 @@ object AndroidAutoController {
         handler.removeCallbacks(stopCheck)
         if (!pendingServerStop || starting || stopAttempted || teslaActive()) return
         val state = stateJson()
-        if (!HeadunitSessionPolicy.serverCanStop(starting, state.optBoolean("connected"), state.getJSONObject("session").optBoolean("serviceRunning"))) {
-            if (SystemClock.elapsedRealtime() < stopDeadline) handler.postDelayed(stopCheck, 250)
+        val keepReady = HubPreferences(context).startHeadunitOnUnlock
+        if (!HeadunitSessionPolicy.serverCanStop(starting, state.optBoolean("connected"), state.getJSONObject("session").optBoolean("serviceRunning"), keepReady)) {
+            if (!keepReady && SystemClock.elapsedRealtime() < stopDeadline) handler.postDelayed(stopCheck, 250)
             return // Final receiver-destroy event also checks cleanup, without an idle timer.
         }
         if (HotspotController.busy) return // The finishing Settings task emits an engine event.

@@ -32,6 +32,7 @@ class ReceiverActivity : Activity() {
     private lateinit var page: Page
     private var diagnostics = false
     private var serverToggle: Switch? = null
+    private var unlockToggle: Switch? = null
     private var receiverStatus: TextView? = null
     private var assistanceStatus: TextView? = null
     private var recoveryStatus: TextView? = null
@@ -70,7 +71,7 @@ class ReceiverActivity : Activity() {
     private fun show(next: Page) {
         page = next
         handler.removeCallbacks(refresh)
-        serverToggle = null; receiverStatus = null; assistanceStatus = null
+        serverToggle = null; unlockToggle = null; receiverStatus = null; assistanceStatus = null
         recoveryStatus = null; recoveryButton = null
         val tab = if (diagnostics) PremiumUi.Tab.DIAGNOSTICS else PremiumUi.Tab.SETTINGS
         if (next == Page.REPORT) {
@@ -236,21 +237,38 @@ class ReceiverActivity : Activity() {
         DriveUi.gap(this, aa, 8)
         aa.addView(DriveUi.button(this, "Android Auto settings") { AndroidAutoController.openAndroidAutoSettings(this) })
         DriveUi.gap(this, aa, 12)
-        aa.addView(DriveUi.text(this, "Android Auto 17.4 and newer requires the headunit server throughout this same-phone session. Optional assistance starts it before the receiver and stops it after the receiver closes. Developer mode must be enabled once in Android Auto. The phone must be unlocked for settings actions.", 13f, p.muted))
+        aa.addView(DriveUi.text(this, "Android Auto 17.4 and newer require the headunit server. Enable developer mode in Android Auto and allow Drive assistance to manage the server while your phone is unlocked.", 13f, p.muted))
         DriveUi.gap(this, aa, 12)
         val row = DriveUi.row(this)
         row.addView(DriveUi.text(this, "Manage headunit server", 16f, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
-        val toggle = DriveUi.toggle(this, "Manage Android Auto headunit server for the session", HubPreferences(this).manageHeadunitServer) { checked ->
+        val prefs = HubPreferences(this)
+        val toggle = DriveUi.toggle(this, "Manage Android Auto headunit server", prefs.manageHeadunitServer) { checked ->
             if (!updating) {
                 if (checked) HeadunitServerController.setup(this) { refreshVisibleStatus() }
-                else HubPreferences(this).manageHeadunitServer = false
+                else {
+                    prefs.manageHeadunitServer = false
+                    AndroidAutoController.retryServerCleanup(this)
+                }
                 refreshVisibleStatus()
                 DriveEvents.changed(this)
             }
         }
         serverToggle = toggle
         row.addView(toggle); aa.addView(row)
-        aa.addView(DriveUi.text(this, "Stop Android Auto before changing this option. A server you started manually will be left on. When the phone is locked, cleanup waits until you unlock it.", 13f, p.muted))
+        aa.addView(DriveUi.text(this, "Teslink starts the server for each session and leaves manually started servers alone. Stop projection before changing these options.", 13f, p.muted))
+        DriveUi.gap(this, aa, 12)
+        val unlockRow = DriveUi.row(this)
+        unlockRow.addView(DriveUi.text(this, "Start server on unlock", 16f, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        val unlock = DriveUi.toggle(this, "Start Android Auto server on unlock", prefs.startHeadunitOnUnlock) { checked ->
+            if (!updating) {
+                prefs.startHeadunitOnUnlock = checked
+                if (!checked) AndroidAutoController.retryServerCleanup(this)
+                DriveEvents.changed(this)
+            }
+        }
+        unlockToggle = unlock
+        unlockRow.addView(unlock); aa.addView(unlockRow)
+        aa.addView(DriveUi.text(this, "After each unlock, Teslink briefly opens Android Auto settings if the server is off. It keeps the server on between trips, even without a Bluetooth connection.", 13f, p.muted))
         DriveUi.gap(this, aa, 8)
         aa.addView(DriveUi.button(this, "Set up server assistance") { HeadunitServerController.setup(this) })
         DriveUi.gap(this, aa, 8)
@@ -313,10 +331,13 @@ class ReceiverActivity : Activity() {
         recoveryButton?.text = if (ForceStopRecovery.enabled(this)) "Disable recovery" else "Enable recovery"
         receiverStatus?.text = "${AndroidAutoController.label()}\n${AndroidAutoController.teslaLabel()}\nBrowser server: ${HubRuntime.serverError}"
         serverToggle?.let { toggle ->
+            val prefs = HubPreferences(this)
             updating = true
-            toggle.isChecked = HubPreferences(this).manageHeadunitServer
-            updating = false
+            toggle.isChecked = prefs.manageHeadunitServer
             toggle.isEnabled = !AndroidAutoController.phoneActive() && !AndroidAutoController.teslaActive() && !HotspotController.busy
+            unlockToggle?.isChecked = prefs.startHeadunitOnUnlock
+            unlockToggle?.isEnabled = toggle.isEnabled && prefs.manageHeadunitServer && prefs.headunitAssistanceApproved
+            updating = false
         }
     }
 

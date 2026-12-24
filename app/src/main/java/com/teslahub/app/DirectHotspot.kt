@@ -24,6 +24,9 @@ object DirectHotspot {
     private data class Access(val manager: Any, val request: Any, val start: Method, val stop: Method, val callback: Class<*>)
     private var inspected = false
     private var api: Access? = null
+    // WRITE_SETTINGS can be allowed while the network service still refuses tethering.
+    var changeDenied = false
+        private set
     private data class Request(val context: Context, val enable: Boolean, val automatic: Boolean,
         val initiallyOn: Boolean?, val previouslyOwned: Boolean, val done: (String?) -> Unit,
         var observer: AutoCloseable? = null, var timeout: Runnable? = null, var wake: PowerManager.WakeLock? = null)
@@ -50,7 +53,7 @@ object DirectHotspot {
     }
     fun supported(context: Context) = access(context) != null
     fun permitted(context: Context): Boolean = try { Settings.System.canWrite(context) } catch (_: RuntimeException) { false }
-    fun available(context: Context) = supported(context) && permitted(context)
+    fun available(context: Context) = !changeDenied && supported(context) && permitted(context)
     private fun history(context: Context) = context.getSharedPreferences("teslink_direct_hotspot", Context.MODE_PRIVATE)
 
     fun setup(activity: Activity) {
@@ -61,6 +64,7 @@ object DirectHotspot {
         AlertDialog.Builder(activity).setTitle("Hotspot while your phone is locked")
             .setMessage("Allow Teslink to modify system settings so it can start and stop your Wi-Fi hotspot directly, including while locked. It uses your existing hotspot name, password and internet-sharing settings.\n\nAndroid grants general system-settings access; this feature uses it only for Wi-Fi tethering. No screen unlock, Accessibility, root or extra background app is needed. Your auto-start switch and disconnect delay still apply.\n\nEnable the switch on the next screen. You can revoke this permission there at any time.")
             .setNegativeButton("Cancel", null).setPositiveButton("Open permission") { _, _ ->
+                changeDenied = false
                 try { activity.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${activity.packageName}"))) }
                 catch (_: RuntimeException) { Toast.makeText(activity, "Open phone Settings → Special app access → Modify system settings → Teslink", Toast.LENGTH_LONG).show() }
             }.show()
@@ -96,7 +100,13 @@ object DirectHotspot {
                 val callback = Proxy.newProxyInstance(access.callback.classLoader, arrayOf(access.callback)) { proxy, method, args ->
                     when (method.name) {
                         "onTetheringStarted" -> { check(request); null }
-                        "onTetheringFailed" -> { finish(request, "Hotspot start failed (Android error ${args?.firstOrNull()}); check tethering permission or carrier settings"); null }
+                        "onTetheringFailed" -> {
+                            val code = args?.firstOrNull() as? Int
+                            if (code == android.net.TetheringManager.TETHER_ERROR_NO_CHANGE_TETHERING_PERMISSION)
+                                permissionDenied(request)
+                            else finish(request, "Hotspot start failed (Android error $code); check tethering permission or carrier settings")
+                            null
+                        }
                         "hashCode" -> System.identityHashCode(proxy)
                         "equals" -> proxy === args?.firstOrNull()
                         "toString" -> "Teslink hotspot callback"
@@ -108,10 +118,16 @@ object DirectHotspot {
             check(request)
         } catch (e: Exception) {
             val cause = if (e is InvocationTargetException) e.cause else e
-            finish(request, if (cause is SecurityException) "Hotspot permission was denied; allow Modify system settings"
-                else "Direct hotspot change failed (${cause?.javaClass?.simpleName}); check phone Settings")
+            if (cause is SecurityException) permissionDenied(request)
+            else finish(request, "Direct hotspot change failed (${cause?.javaClass?.simpleName}); check phone Settings")
         } catch (_: LinkageError) { finish(request, "Direct hotspot control is unavailable on this Android build") }
         DriveEvents.changed(c)
+    }
+    private fun permissionDenied(request: Request) {
+        if (pending !== request) return
+        changeDenied = true
+        HubPreferences(request.context).publish()
+        finish(request, "Hotspot permission was denied by Android. Use Settings assistance or open phone Settings.")
     }
     private fun observed(context: Context): Boolean? = when (HotspotAssistance.state(context)) {
         HotspotAssistance.State.ON -> true
@@ -142,6 +158,7 @@ object DirectHotspot {
     }
     fun label(context: Context): String = when {
         available(context) -> "Direct hotspot control · works while locked"
+        changeDenied -> "Android denied direct control · unlock for Settings assistance"
         supported(context) -> "Allow Modify system settings for hotspot control while locked"
         else -> "Direct control unavailable · unlock for Settings assistance"
     }

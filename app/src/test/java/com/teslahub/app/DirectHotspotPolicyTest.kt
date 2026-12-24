@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DirectHotspotPolicyTest {
+    @Test fun lockedDenialDefersExactlyOneSettingsAttemptUntilUnlock() {
+        val gate = DriveActionGate()
+        val action = DriveActionGate.Action.HOTSPOT
+        assertTrue(gate.claim(action, true, DirectHotspotPolicy.requiresUnlock(true, true), false))
+        gate.deferUntilUnlock(action)
+        assertFalse(gate.claim(action, true, DirectHotspotPolicy.requiresUnlock(true, false), false))
+        gate.unlocked()
+        assertTrue(gate.claim(action, true, DirectHotspotPolicy.requiresUnlock(false, false), false))
+        assertFalse(gate.claim(action, true, false, false))
+    }
+
     @Test fun lockedDirectStartRunsOnceWithoutDeferringUntilUnlock() {
         val gate = DriveActionGate()
         assertTrue(gate.claim(DriveActionGate.Action.HOTSPOT, true,

@@ -107,7 +107,8 @@ class AutomationService : Service() {
             prefs.clearManualStops()
         if (effect == ConnectionSession.Effect.STOP) {
             if (prefs.stopOnDisconnect) {
-                hotspotStopRequested = false
+                // stopAutomatic also queues hotspot cleanup if another task is in flight.
+                hotspotStopRequested = true
                 NetworkControl.stopAutomatic(this)
             }
             actions.reset()
@@ -127,7 +128,12 @@ class AutomationService : Service() {
                     DirectHotspotPolicy.requiresUnlock(PhoneUnlockMonitor.locked(this), HotspotController.canRunLocked(this)),
                     HotspotController.busy, prefs.suppressed(DriveActionGate.Action.HOTSPOT))) {
                 HotspotController.request(this, true, true) { problem ->
-                    if (problem != null && PhoneUnlockMonitor.locked(this)) actions.deferUntilUnlock(DriveActionGate.Action.HOTSPOT)
+                    // A disconnect can cancel the tile before the tap. A reconnect
+                    // within the grace period can then start without waiting for unlock.
+                    if (problem != null) {
+                        if (!HubRuntime.carConnected) actions.retryAfterSetupFailure(DriveActionGate.Action.HOTSPOT, locked = false)
+                        else if (PhoneUnlockMonitor.locked(this)) actions.deferUntilUnlock(DriveActionGate.Action.HOTSPOT)
+                    }
                 }
             }
             if (actions.claim(DriveActionGate.Action.TESLA,
@@ -139,7 +145,7 @@ class AutomationService : Service() {
         HubRuntime.waitingForUnlock = HubRuntime.carConnected && actions.awaitingUnlock
         val remaining = session.remainingSeconds(now, prefs.graceSeconds * 1000L)
         updateHotspotShutdownWake(DirectHotspotPolicy.shutdownWakeMillis(remaining, prefs.automaticHotspotOwned,
-            prefs.stopOnDisconnect, DirectHotspot.available(this)))
+            prefs.stopOnDisconnect, HotspotController.canRunLocked(this)))
         HubRuntime.shutdownRemainingSeconds = remaining
         HubRuntime.shutdownAtElapsedMillis = remaining?.let { now + it * 1000L }
         handler.removeCallbacks(deadline)

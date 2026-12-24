@@ -3,8 +3,25 @@ package com.teslahub.app
 import com.teslahub.app.HeadunitMenuTransaction.Decision.*
 import org.junit.Assert.*
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
 
 class HeadunitLifecycleTest {
+    private val loopback = InetAddress.getByName("127.0.0.1")
+
+    @Test fun freePortIsReleasedBeforeTheServerStarts() {
+        val port = ServerSocket(0, 1, loopback).use { it.localPort }
+        assertTrue(headunitPortFree(port))
+        ServerSocket(port, 1, loopback).use { assertEquals(port, it.localPort) }
+    }
+    @Test fun occupiedPortCheckDoesNotConsumeTheServerConnection() {
+        ServerSocket(0, 1, loopback).use { server ->
+            server.soTimeout = 100
+            assertFalse(headunitPortFree(server.localPort))
+            assertThrows(SocketTimeoutException::class.java) { server.accept().close() }
+        }
+    }
     @Test fun staleMenuCannotCauseASecondStartOrFalseConfirmation() {
         val r = HeadunitMenuTransaction(true)
         assertEquals(CLICK_ONCE, r.observe(true, false, false))
@@ -41,5 +58,8 @@ class HeadunitLifecycleTest {
         assertFalse(HeadunitSessionPolicy.serverCanStop(false, true, true))
         assertFalse(HeadunitSessionPolicy.serverCanStop(false, false, true))
         assertTrue(HeadunitSessionPolicy.serverCanStop(false, false, false))
+    }
+    @Test fun keepReadyPreventsCleanupAfterReceiverShutdown() {
+        assertFalse(HeadunitSessionPolicy.serverCanStop(false, false, false, keepReady = true))
     }
 }

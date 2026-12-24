@@ -758,9 +758,6 @@ index 0000000..2dff45c
 +        dialog.show()
 +    }
 +}
-diff --git a/app/src/main/java/com/andrerinas/openheadunit/automation/TeslaHubStream.kt b/app/src/main/java/com/andrerinas/openheadunit/automation/TeslaHubStream.kt
-deleted file mode 100644
-index e69de29..0000000
 diff --git a/app/src/main/java/com/andrerinas/openheadunit/connection/CommManager.kt b/app/src/main/java/com/andrerinas/openheadunit/connection/CommManager.kt
 index d7d0326..d43f901 100644
 --- a/app/src/main/java/com/andrerinas/openheadunit/connection/CommManager.kt

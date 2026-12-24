@@ -20,7 +20,7 @@ The public interface shown in a clean demonstration with sample vehicle settings
 - **Connection & preferences** — select your own paired Tesla and configure independent automation settings, disconnect delay, appearance and receiver preferences. Choose Model 3 or Model Y and a vehicle colour in the redesigned settings.
 - **Trips** — Coming soon.
 
-Direct hotspot control uses Android's **Modify system settings** special access when the request-based tethering interface is available. The unlocked Settings-assistance fallback currently recognizes an OPPO / ColorOS layout. Other Android manufacturers and OS versions may need an adaptation. Manual controls remain available. See [Adapting Teslink to your phone](DEVICE_COMPATIBILITY.md), including a prompt for an AI coding assistant.
+Direct hotspot control uses Android's **Modify system settings** special access. Android can still deny the request with error 14. Enable **Mobile Hotspot → Settings assistance fallback** and allow **Teslink · Drive assistance** to let Teslink use the hotspot switch while unlocked. This supports the qualified OPPO / ColorOS layout and the Portuguese Xiaomi layout. Other layouts may need [device-specific changes](DEVICE_COMPATIBILITY.md).
 
 ## Set up
 
@@ -32,13 +32,28 @@ Direct hotspot control uses Android's **Modify system settings** special access 
 
 Opening the local address automatically starts or joins Android Auto projection. The first eligible browser on the active hotspot receives session access. **Switch browser** releases it. Bluetooth is the default audio route. Browser audio can be enabled in preferences before starting projection.
 
-For optional hotspot automation while locked, open **Mobile Hotspot → Allow hotspot while locked → Open permission** and enable Modify system settings. Enable Connect automatically and hotspot Auto-start for the selected car. Automatically started hotspots are cleaned up after the configured disconnect delay; manual and pre-existing hotspots remain under your control.
+To prepare the server before you reach the car, open **Settings → Phone receiver → Android Auto setup**. Enable **Manage headunit server**, allow **Teslink · Drive assistance** in Android Accessibility, then enable **Start server on unlock**. This optional setting checks the local port after each unlock, even without Bluetooth. If the port is free, Teslink briefly opens Android Auto settings to start the server. It leaves the server running between trips. Turn the option off to restore session cleanup. The phone must be unlocked to start a stopped server.
+
+For hotspot automation, enable Auto-connect and **Mobile Hotspot → Auto-start on Tesla Bluetooth** for the selected car. If Android supports direct control, enable **Allow hotspot while locked → Open permission**. Manual and pre-existing hotspots remain under your control.
+
+On Portuguese Xiaomi phones where **PA Móvel** already works while locked, enable **Settings assistance fallback** and **Use Control centre while locked**. Keep the shortcut visible. Teslink can wake the screen briefly and tap it once when your Tesla connects. If Android requires authentication or the shortcut is unavailable, unlock to continue.
+
+In **Bluetooth & Connection**, enable **Stop after disconnect**. Teslink waits for the configured **Disconnect delay** (60 seconds by default), then stops the hotspot it started, even with the screen locked. Reconnecting before the tap cancels shutdown.
+
+To try this without the car, wait for the trip to end. With the hotspot off, tap **Test start while locked** and lock the phone within ten seconds. The test leaves the hotspot on under your control. When nobody needs the connection, tap **Test stop while locked** and lock the phone again. This explicit test disconnects all hotspot clients.
 
 The optional Accessibility service has separate consent for hotspot and Android Auto headunit settings. It performs bounded Settings tasks, with manual fallback for unsupported layouts. Optional [force-stop recovery](DEVICE_COMPATIBILITY.md#optional-force-stop-recovery) is separately controlled and disabled by default. Configuration and the selected Bluetooth device are stored locally on the phone and set up by each user.
 
 ## Build from source
 
-Requirements: Git, JDK 17, Android SDK (platform 36 and build-tools 35.0.0), NDK 29.0.14206865 and CMake 3.22.1 for the receiver. Install the Android components using Android Studio's SDK Manager or the Android command-line tools. Set `JAVA_HOME` and `ANDROID_SDK_ROOT` (or `ANDROID_HOME`) to your own installation directories. The first build needs internet access to obtain dependencies.
+Requirements: Git, JDK 17, Android SDK platforms 34 and 36, build-tools 35.0.0, NDK 29.0.14206865 and CMake 3.22.1. Install the Android components using Android Studio's SDK Manager or the Android command-line tools. Set `JAVA_HOME` and `ANDROID_SDK_ROOT` (or `ANDROID_HOME`) to your own installation directories. The first build needs internet access to obtain dependencies.
+
+On macOS or Linux:
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+./tools/Build-APKs.sh
+```
 
 On Windows (PowerShell):
 
@@ -48,7 +63,7 @@ On Windows (PowerShell):
 .\tools\Build-Receiver.ps1
 ```
 
-The root Android module is a controller library and builds an AAR. The build scripts fetch the pinned Open Headunit source, apply the included patch and produce matching arm64-v8a debug APKs at `.tooling/Teslink-1.4.3-debug.apk` and `.tooling/Teslink-Receiver-1.4.3-debug.apk`. Both packages must be signed with the same locally generated debug key to communicate over their signature-protected channel. From an environment with the Android platform tools on PATH, install them with `adb install -r -t <apk-path>`. Use `-Offline` only after the required dependencies are cached. See [receiver build details](third_party/open-headunit/README.md).
+The root Android module is a controller library and builds an AAR. The build scripts fetch the pinned Open Headunit source, apply the included patch and produce matching arm64-v8a debug APKs at `.tooling/Teslink-1.4.3-debug.apk` and `.tooling/Teslink-Receiver-1.4.3-debug.apk`. Both packages must be signed with the same locally generated debug key to communicate over their signature-protected channel. From an environment with the Android platform tools on PATH, install them with `adb install -r -t <apk-path>`. The PowerShell scripts support `-Offline` after the required dependencies are cached. See [receiver build details](third_party/open-headunit/README.md).
 
 Run the controller checks and the [device validation checklist](TESTING.md) when modifying the code. Physical behavior depends on your phone, Android version, Android Auto version and Tesla browser. Carry out browser video and interactive projection tests while parked and respect the vehicle's restrictions.
 

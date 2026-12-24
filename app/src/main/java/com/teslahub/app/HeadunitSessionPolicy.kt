@@ -7,6 +7,6 @@ object HeadunitSessionPolicy {
         if (starting && !startingAutomatic || connected && !receiverAutomatic) return false
         return starting || receiverAutomatic || serverAutomatic
     }
-    fun serverCanStop(starting: Boolean, connected: Boolean, serviceRunning: Boolean) =
-        !starting && !connected && !serviceRunning
+    fun serverCanStop(starting: Boolean, connected: Boolean, serviceRunning: Boolean, keepReady: Boolean = false) =
+        !keepReady && !starting && !connected && !serviceRunning
 }

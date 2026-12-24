@@ -1,5 +1,5 @@
 <resources>
     <string name="teslink_name" translatable="false">Teslink</string>
     <string name="hotspot_service_name">Teslink · Drive assistance</string>
-    <string name="hotspot_service_description">Optional Settings assistance. With separate approval for each action, Teslink briefly opens OPPO Settings to operate only Personal Hotspot, or Android Auto Settings to start or stop only the headunit server. It checks these screens only during a requested action, remains idle otherwise, and does not collect or send screen content. It does not operate Waze, Spotify or other apps and cannot unlock your phone. Disable this service here at any time.</string>
+    <string name="hotspot_service_description">With separate approval, Teslink can operate the Wi-Fi hotspot in phone Settings or the headunit server in Android Auto Settings. On supported Xiaomi phones you can also allow it to wake the locked screen and use a single touch gesture on the PA Móvel shortcut in Control centre. It checks these controls only during a requested action, stays idle otherwise and does not collect or send screen content. It cannot unlock your phone. Disable this service here at any time.</string>
 </resources>

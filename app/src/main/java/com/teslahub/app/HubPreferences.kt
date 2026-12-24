@@ -69,19 +69,34 @@ class HubPreferences(context: Context) {
     var hotspotAutomationApproved: Boolean
         get() = store.getBoolean("hotspot_accessibility_approved", false)
         set(value) { store.edit().putBoolean("hotspot_accessibility_approved", value).apply() }
+    var lockedHotspotTile: Boolean
+        get() = store.getBoolean("locked_hotspot_tile", false)
+        set(value) { store.edit().putBoolean("locked_hotspot_tile", value).apply() }
     var automaticHotspotOwned: Boolean
-        get() = store.getBoolean("automatic_hotspot_owned", false)
-        set(value) { store.edit().putBoolean("automatic_hotspot_owned", value).apply() }
+        get() = store.getBoolean("automatic_hotspot_owned", false) &&
+            store.getInt("automatic_hotspot_boot", -1).let { it >= 0 && it == bootCount }
+        set(value) {
+            store.edit().putBoolean("automatic_hotspot_owned", value).putInt("automatic_hotspot_boot", bootCount).apply()
+        }
     var headunitAssistanceApproved: Boolean
         get() = store.getBoolean("headunit_assistance_approved", false)
         set(value) { store.edit().putBoolean("headunit_assistance_approved", value).apply() }
     var manageHeadunitServer: Boolean
         get() = store.getBoolean("manage_headunit_server", false)
-        set(value) { store.edit().putBoolean("manage_headunit_server", value).apply() }
+        set(value) {
+            val edit = store.edit().putBoolean("manage_headunit_server", value)
+            if (!value) edit.remove("start_headunit_on_unlock")
+            edit.apply()
+        }
+    var startHeadunitOnUnlock: Boolean
+        get() = manageHeadunitServer && headunitAssistanceApproved && store.getBoolean("start_headunit_on_unlock", false)
+        set(value) { store.edit().putBoolean("start_headunit_on_unlock", value).apply() }
     // Persist ownership so an interrupted session can clean up after the next unlock.
     var headunitServerOwned: Boolean
-        get() = store.getBoolean("headunit_server_owned", false)
-        set(value) { store.edit().putBoolean("headunit_server_owned", value).apply() }
+        get() = store.getBoolean("headunit_server_owned", false) && store.getInt("headunit_server_boot", -1) == bootCount
+        set(value) {
+            store.edit().putBoolean("headunit_server_owned", value).putInt("headunit_server_boot", bootCount).apply()
+        }
     var headunitServerAutomatic: Boolean
         get() = store.getBoolean("headunit_server_automatic", false)
         set(value) { store.edit().putBoolean("headunit_server_automatic", value).apply() }
@@ -89,13 +104,14 @@ class HubPreferences(context: Context) {
     private val bootCount get() = android.provider.Settings.Global.getInt(
         contextForVersion.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
 
+    val tripActive: Boolean get() = store.getBoolean("trip_active", false)
     fun restoreConnection(): ConnectionSession {
         val boot = bootCount
         if (boot < 0 || store.getInt("trip_boot", -1) != boot) {
             clearManualStops()
             return ConnectionSession(activeAtRestore = automaticHotspotOwned).also(::saveConnection)
         }
-        return ConnectionSession(store.getBoolean("trip_active", false),
+        return ConnectionSession(tripActive,
             store.getLong("trip_disconnect", -1).takeIf { it >= 0 })
     }
     fun saveConnection(session: ConnectionSession) {
@@ -122,8 +138,9 @@ class HubPreferences(context: Context) {
 
     fun publish() {
         HubRuntime.automationEnabled = automationEnabled
-        HubRuntime.hotspotStrategy = if (DirectHotspot.available(contextForVersion)) "Direct Android tethering · works while locked"
-            else if (hotspotAutomationApproved) "Opt-in OPPO Settings assistance · unlock required" else "System tethering settings"
+        HubRuntime.hotspotStrategy = if (lockedHotspotTile && hotspotAutomationApproved && LockedHotspotTask.supported) "Control centre while locked"
+            else if (DirectHotspot.available(contextForVersion)) "Direct Android tethering · works while locked"
+            else if (hotspotAutomationApproved) "Opt-in Settings assistance · unlock required" else "System tethering settings"
         HubRuntime.carSelected = carAddress != null
         HubRuntime.disconnectGraceSeconds = graceSeconds
         HubRuntime.stopOnDisconnect = stopOnDisconnect

@@ -88,6 +88,7 @@ class MainActivity : Activity() {
 
     private fun openControlPage(detail: String?) {
         val page = when (detail) {
+            "hotspot" -> Page.HOTSPOT
             "phone" -> Page.PHONE
             "tesla" -> Page.TESLA
             else -> return
@@ -305,6 +306,35 @@ class MainActivity : Activity() {
         card.addView(hotspotOn); card.addView(hotspotOff)
         PremiumUi.divider(this, card)
         hotspotToggles += autoSwitch(card, prefs.autoHotspotEnabled, "Auto-start on Tesla Bluetooth", "Mobile Hotspot", ::changeHotspotAuto)
+        if (LockedHotspotTask.supported) {
+            val locked = DriveUi.card(this, root)
+            DriveUi.switchRow(this, locked, "Use Control centre while locked",
+                "Teslink can wake the screen and tap PA Móvel when your Tesla connects. After the disconnect delay, it stops only hotspots it started if Stop after disconnect is on.",
+                prefs.lockedHotspotTile) { enabled ->
+                prefs.lockedHotspotTile = enabled
+                if (!enabled) HotspotController.cancelAutomaticStart()
+                NetworkControl.settingsChanged(this)
+            }
+            fun testHotspot(enable: Boolean) {
+                val service = HotspotController.service
+                val state = HotspotAssistance.state(this)
+                val message = when {
+                    !prefs.lockedHotspotTile -> "Enable Use Control centre while locked first"
+                    !prefs.hotspotAutomationApproved -> "Enable Settings assistance fallback first"
+                    service == null -> "Enable Teslink · Drive assistance in Accessibility"
+                    HotspotController.busy || HubRuntime.carConnected || prefs.tripActive -> "Wait for the trip and any pending actions to end"
+                    state == HotspotAssistance.State.UNKNOWN -> "Check the hotspot status in phone Settings"
+                    enable && state == HotspotAssistance.State.ON -> "Turn off the hotspot first"
+                    !enable && state == HotspotAssistance.State.OFF -> "Turn on the hotspot first"
+                    else -> { service.testLockedHotspot(enable); "Lock the phone now. The test starts in 10 seconds." }
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+            DriveUi.setting(this, locked, "Test start while locked",
+                "Lock the phone within 10 seconds. The hotspot will stay on.") { testHotspot(true) }
+            DriveUi.setting(this, locked, "Test stop while locked",
+                "Lock the phone within 10 seconds. This stops sharing and disconnects all devices.") { testHotspot(false) }
+        }
         val options = DriveUi.card(this, root)
         DriveUi.setting(this, options, "Allow hotspot while locked", "Modify system settings · direct control without opening Settings") { HotspotController.setup(this) }
         DriveUi.setting(this, options, "Settings assistance fallback", "Optional Accessibility control while the phone is unlocked") { HotspotController.setupSettingsFallback(this) }
