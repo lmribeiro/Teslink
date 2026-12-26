@@ -8,13 +8,13 @@ Teslink loads the unmodified compiled Shaka Player 5.3.7 from the APK when an ad
 
 Teslink 1.4.0 bundles the unmodified JavaScript module and WebAssembly binary from `@yume-chan/h264bsd` 1.1.1. The upstream Apache 2.0 notice ships with the APK. [Upstream source](https://github.com/yume-chan/h264bsd) · [Bundled notice](app/src/main/assets/web/h264bsd/NOTICE)
 
-Teslink uses the pinned Open Headunit revision and license. The cumulative patch, headless overlay, controller and build scripts supply the receiver integration. The H.264 remuxer, browser player and local IPC add no runtime dependency. A public binary release still needs a source offer pointing to the matching release, together with the native binary source and notice inventory. [Receiver build and source inventory](third_party/open-headunit/README.md)
+Teslink uses the pinned Open Headunit revision and license. The cumulative patch, headless overlay, controller and build scripts supply the receiver integration. The H.264 remuxer, browser player and local IPC add no runtime dependency. The [1.4.4 release](https://github.com/lmribeiro/Teslink/releases/tag/v1.4.4) provides the matching source, native source archives and notices. See the [receiver build and source inventory](third_party/open-headunit/README.md).
 
 ## Integrated receiver
 
 Teslink retains the integrated Open Headunit phone receiver at revision `4ee1d58f6cf7f39f7dc0a6ef93509553401ec6aa`. The controller and receiver build together as `com.teslahub.app` under AGPL-3.0-or-later. This repository provides the controller, cumulative receiver patch and build scripts. The APK’s support screen exposes the AGPL text and Michael Reid attribution.
 
-For distribution, preserve upstream notices, identify modifications, supply matching corresponding source and build instructions, and offer remote users of the modified program access to that source as required by AGPL section 13. The FFmpeg/libusb corresponding-source and transitive notice inventory remains open before public APK distribution. The existing upstream dependency list and native binary inspection are recorded in [the receiver inventory](third_party/open-headunit/README.md). See the [included license](LICENSE).
+For distribution, preserve upstream notices, identify modifications, supply matching corresponding source and build instructions, and offer remote users of the modified program access to that source as required by AGPL section 13. The phone's Open source screen and the browser launcher link to the release. The upstream dependency list and native binary inspection are recorded in [the receiver inventory](third_party/open-headunit/README.md). See the [included license](LICENSE).
 
 ## Historical separate-APK qualification
 
@@ -39,4 +39,4 @@ Phase 2 uses original Kotlin with Android framework Bluetooth, settings, notific
 
 The source-built **com.teslahub.receiver** preserves Open Headunit's AGPL source, assets and license. Its modifications and original instrumentation follow AGPL-3.0-or-later. The build downloads the pinned source to `.tooling/receiver-source`; the pinned revision and [receiver.patch](third_party/open-headunit/receiver.patch) record the changes. Full AGPL text and Michael Reid's upstream notice are preserved under `third_party/open-headunit`. The modified version/package distinguishes this receiver from the official receiver.
 
-The receiver's transitive Gradle/native inventory and remaining native-source/redistribution notice checks are in [third_party/open-headunit/README.md](third_party/open-headunit/README.md). Its FFmpeg 7.1.1 binary identifies LGPL-2.1-or-later and a configuration without GPL enablement. Existing GPL/LGPL and other artifact notices must remain with any future receiver redistribution. This repository publishes source; a binary release requires completion of the corresponding-source and notice inventory.
+FFmpeg 7.1.1 and libusb 1.0.27 are dynamically linked under LGPL-2.1-or-later. The FFmpeg configuration does not enable GPL components. Retain the supplied licenses, notices and corresponding source when redistributing the receiver. The release archive documents the binaries supplied by Open Headunit and how to replace or rebuild them.

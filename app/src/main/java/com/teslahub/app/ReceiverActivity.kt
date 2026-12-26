@@ -320,7 +320,7 @@ class ReceiverActivity : Activity() {
         })
         DriveUi.gap(this, card, 8)
         card.addView(DriveUi.button(this, "Source & licenses") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/pedro26santos/Teslink")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/lmribeiro/Teslink/releases/tag/v${AppInfo.version(this)}")))
         })
         card.addView(DriveUi.text(this, "Teslink ${AppInfo.version(this)}", 12f, p.muted))
     }
