@@ -51,10 +51,7 @@ class ReceiverActivity : Activity() {
         DriveUi.installTheme(this)
         super.onCreate(savedInstanceState)
         diagnostics = intent.getBooleanExtra("diagnostics_tab", false)
-        shell = PremiumUi.shell(this) { tab ->
-            if (diagnostics && tab == PremiumUi.Tab.DIAGNOSTICS) show(Page.OVERVIEW)
-            else PremiumUi.goToMain(this, tab)
-        }
+        shell = PremiumUi.shell(this)
         val initial = savedInstanceState?.getString("page")?.let { runCatching { Page.valueOf(it) }.getOrNull() }
         show(initial ?: if (diagnostics) Page.OVERVIEW else Page.ANDROID_AUTO)
     }
@@ -73,14 +70,12 @@ class ReceiverActivity : Activity() {
         handler.removeCallbacks(refresh)
         serverToggle = null; unlockToggle = null; receiverStatus = null; assistanceStatus = null
         recoveryStatus = null; recoveryButton = null
-        val tab = if (diagnostics) PremiumUi.Tab.DIAGNOSTICS else PremiumUi.Tab.SETTINGS
         if (next == Page.REPORT) {
-            shell.showFixed(reportViewer(), tab)
+            shell.showFixed(reportViewer())
             return
         }
         val root = PremiumUi.page(this)
-        PremiumUi.title(this, root, if (!diagnostics && next == Page.ANDROID_AUTO) "Android Auto setup" else next.title,
-            if (next == Page.OVERVIEW) null else ({ onBackPressed() }))
+        PremiumUi.title(this, root, if (!diagnostics && next == Page.ANDROID_AUTO) "Android Auto setup" else next.title) { onBackPressed() }
         when (next) {
             Page.OVERVIEW -> overview(root)
             Page.ASSISTANCE -> assistance(root)
@@ -91,7 +86,7 @@ class ReceiverActivity : Activity() {
             Page.SOURCE -> source(root)
             Page.REPORT -> Unit
         }
-        shell.show(root, tab)
+        shell.show(root)
         handler.post(refresh)
     }
 

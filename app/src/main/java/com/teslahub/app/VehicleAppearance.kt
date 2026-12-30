@@ -12,7 +12,6 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.TransitionDrawable
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.Window
 import android.widget.*
 
@@ -59,30 +58,6 @@ object VehicleAppearance {
         }
     }
 
-    /** Preserve photo proportions and give longer names / larger system fonts room to wrap. */
-    fun showcase(c: Context, name: LinearLayout, image: ImageView, overlay: Boolean) = object : ViewGroup(c) {
-        private var imageTop = 0
-
-        init { addView(image); addView(name) }
-
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val width = MeasureSpec.getSize(widthMeasureSpec)
-            val photoWidth = minOf(if (overlay) (width * .80f).toInt() else width, DriveUi.dp(c, 510))
-            val photoHeight = (photoWidth * 358f / 720f).toInt()
-            val nameWidth = if (overlay) (width * .48f).toInt() else width
-            name.measure(MeasureSpec.makeMeasureSpec(nameWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-            image.measure(MeasureSpec.makeMeasureSpec(photoWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(photoHeight, MeasureSpec.EXACTLY))
-            imageTop = if (overlay) (name.measuredHeight - DriveUi.dp(c, 42)).coerceAtLeast(0) else name.measuredHeight
-            setMeasuredDimension(width, maxOf(name.measuredHeight, imageTop + photoHeight) + DriveUi.dp(c, 5))
-        }
-
-        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-            val imageLeft = if (overlay) width - image.measuredWidth else (width - image.measuredWidth) / 2
-            image.layout(imageLeft, imageTop, imageLeft + image.measuredWidth, imageTop + image.measuredHeight)
-            name.layout(0, 0, name.measuredWidth, name.measuredHeight)
-        }
-    }
-
     fun display(image: ImageView, selection: VehicleSelection, animate: Boolean = false) {
         if (image.tag == selection) return
         val next = image.context.assets.open(selection.asset).use { Drawable.createFromStream(it, selection.asset) }
@@ -121,7 +96,7 @@ object VehicleAppearance {
             choices.forEach { (model, choice) ->
                 val (card, check) = choice
                 val active = model == selected.model
-                card.background = DriveUi.round(a, p.card, 10, if (active) p.accent else p.border)
+                card.background = DriveUi.interactive(a, p.card, 12, if (active) p.accent else p.border)
                 card.isSelected = active
                 card.contentDescription = model.label + if (active) ", selected" else ""
                 check.visibility = if (active) View.VISIBLE else View.INVISIBLE
@@ -157,7 +132,7 @@ object VehicleAppearance {
                 val active = paint == selected.paint
                 target.isSelected = active
                 target.contentDescription = paint.label + if (active) ", selected" else ""
-                target.background = DriveUi.round(a, Color.TRANSPARENT, 50, if (active) p.accent else p.border)
+                target.background = DriveUi.interactive(a, Color.TRANSPARENT, 50, if (active) p.accent else p.border)
                 target.getChildAt(1).visibility = if (active) View.VISIBLE else View.INVISIBLE
             }
         }

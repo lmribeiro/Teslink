@@ -194,8 +194,10 @@
       schedule();
     }
     function draw(frame, now) {
+      // Compact layouts zoom past the encoded margins. Size the bitmap after that transform.
+      const bounds = host.getBoundingClientRect();
       const ratio = Math.min(1, (window.devicePixelRatio || 1) * Math.min(
-        host.clientWidth / config.codedWidth, host.clientHeight / config.codedHeight)) * scales[quality];
+        bounds.width / config.codedWidth, bounds.height / config.codedHeight)) * scales[quality];
       const w = Math.max(1, Math.round(config.codedWidth * ratio));
       const h = Math.max(1, Math.round(config.codedHeight * ratio));
       function paint() {
@@ -222,8 +224,9 @@
         if (previousTick && now - previousTick < 250) avgTick += 0.08 * (now - previousTick - avgTick);
         previousTick = now;
         if (now - evaluated > 2000) {
-          if (avgTick > 29 || avgCost > 14) quality = Math.min(2, quality + 1);
-          else if (avgTick < 21 && avgCost < 7) quality = Math.max(0, quality - 1);
+          // A stable 30 Hz browser can present every frame of the 30 FPS stream.
+          if (avgTick > 40 || avgCost > 14) quality = Math.min(2, quality + 1);
+          else if (avgTick < 36 && avgCost < 7) quality = Math.max(0, quality - 1);
           evaluated = now;
         }
         let time = position(now);

@@ -14,7 +14,7 @@ import android.widget.*
 import androidx.core.content.ContextCompat
 
 class MainActivity : Activity() {
-    private enum class Page { HOME, TRIPS, SETTINGS, HOTSPOT, PHONE, TESLA }
+    private enum class Page { HOME, SETTINGS, HOTSPOT, PHONE, TESLA }
     private lateinit var prefs: HubPreferences
     private lateinit var shell: PremiumUi.Shell
     private lateinit var pages: Map<Page, LinearLayout>
@@ -23,10 +23,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var statusIcon: OutlineIcon
     private lateinit var carName: TextView
-    private lateinit var carModel: TextView
     private lateinit var hint: TextView
-    private lateinit var carImage: ImageView
-    private lateinit var profileImage: ImageView
     private lateinit var profileName: TextView
     private lateinit var profileDetails: TextView
     private lateinit var automatic: Switch
@@ -65,25 +62,16 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         pendingManualRoute = savedInstanceState?.getBoolean("manualRoute") == true
         prefs = HubPreferences(this).apply { publish() }; theme = prefs.theme
-        shell = PremiumUi.shell(this, ::selectTab)
+        shell = PremiumUi.shell(this)
         pages = mapOf(Page.HOME to home(), Page.SETTINGS to settings(), Page.HOTSPOT to hotspotSettings(),
-            Page.PHONE to phoneSettings(), Page.TESLA to teslaSettings(), Page.TRIPS to tripsComingSoon())
+            Page.PHONE to phoneSettings(), Page.TESLA to teslaSettings())
         val initial = savedInstanceState?.getString("page")?.let { runCatching { Page.valueOf(it) }.getOrNull() }
-            ?: when (intent.getStringExtra("screen_tab")) { "SETTINGS" -> Page.SETTINGS; "TRIPS" -> Page.TRIPS; else -> Page.HOME }
+            ?: if (intent.getStringExtra("screen_tab") == "SETTINGS") Page.SETTINGS else Page.HOME
         showPage(initial)
         detailBackPage = savedInstanceState?.getString("detailBack")?.let { runCatching { Page.valueOf(it) }.getOrNull() } ?: Page.SETTINGS
         if (savedInstanceState == null) openControlPage(intent.getStringExtra("screen_detail"))
-        if (savedInstanceState == null && intent.getStringExtra("screen_tab") == PremiumUi.Tab.DIAGNOSTICS.name) diagnostics()
+        if (savedInstanceState == null && intent.getStringExtra("screen_tab") == "DIAGNOSTICS") diagnostics()
         handleRepairIntent(intent)
-    }
-
-    private fun selectTab(tab: PremiumUi.Tab) {
-        when (tab) {
-            PremiumUi.Tab.HOME -> showPage(Page.HOME)
-            PremiumUi.Tab.TRIPS -> showPage(Page.TRIPS)
-            PremiumUi.Tab.SETTINGS -> showPage(Page.SETTINGS)
-            PremiumUi.Tab.DIAGNOSTICS -> diagnostics()
-        }
     }
 
     private fun openControlPage(detail: String?) {
@@ -101,14 +89,14 @@ class MainActivity : Activity() {
         if (page in listOf(Page.HOTSPOT, Page.PHONE, Page.TESLA) && currentPage in listOf(Page.HOME, Page.SETTINGS))
             detailBackPage = currentPage
         currentPage = page
-        shell.show(pages.getValue(page), when (page) { Page.HOME -> PremiumUi.Tab.HOME; Page.TRIPS -> PremiumUi.Tab.TRIPS; else -> PremiumUi.Tab.SETTINGS })
+        shell.show(pages.getValue(page))
         render()
     }
 
     override fun onBackPressed() {
         when (currentPage) {
             Page.HOME -> super.onBackPressed()
-            Page.SETTINGS, Page.TRIPS -> showPage(Page.HOME)
+            Page.SETTINGS -> showPage(Page.HOME)
             else -> showPage(detailBackPage)
         }
     }
@@ -119,18 +107,16 @@ class MainActivity : Activity() {
         startActivity(Intent(this, ConnectionSettingsActivity::class.java).putExtra("section", section))
     }
 
-    private fun appearance() = VehicleAppearance.show(this, prefs) { updateAppearance(true) }
+    private fun appearance() = VehicleAppearance.show(this, prefs) { updateAppearance() }
 
-    private fun updateAppearance(animated: Boolean = false) {
+    private fun updateAppearance() {
         val name = vehicleDisplayName(prefs.savedVehicleName)
         val selection = prefs.vehicleSelection
-        if (carName.text.toString() != name) carName.text = name
-        if (carModel.text.toString() != selection.model.label) carModel.text = selection.model.label
+        val summary = "$name · ${selection.model.label}"
+        if (carName.text.toString() != summary) carName.text = summary
         if (profileName.text.toString() != name) profileName.text = name
         val detail = "${selection.model.label} · ${selection.paint.label}"
         if (profileDetails.text.toString() != detail) profileDetails.text = detail
-        VehicleAppearance.display(carImage, selection, animated)
-        VehicleAppearance.display(profileImage, selection, animated)
     }
 
     private fun layoutPolicy() = PremiumLayout(resources.configuration.screenWidthDp, resources.configuration.fontScale)
@@ -139,7 +125,9 @@ class MainActivity : Activity() {
         val p = DriveUi.colors(this)
         val root = PremiumUi.page(this)
         val title = DriveUi.row(this)
-        title.addView(DriveUi.text(this, "Teslink", 27f, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        title.addView(DriveUi.text(this, "Teslink", 24f, bold = true).apply {
+            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         title.addView(PremiumUi.iconButton(this, "settings", "Settings") { showPage(Page.SETTINGS) }, LinearLayout.LayoutParams(DriveUi.dp(this, 48), DriveUi.dp(this, 48)))
         root.addView(title)
         val connection = DriveUi.row(this)
@@ -148,21 +136,20 @@ class MainActivity : Activity() {
         status = DriveUi.text(this, "", 13f, p.muted)
         connection.addView(status, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(connection)
-        hint = DriveUi.text(this, "", 12f, p.muted); root.addView(hint)
-        DriveUi.gap(this, root, 10)
+        hint = DriveUi.text(this, "", 13f, p.muted).apply { setPadding(0, DriveUi.dp(this@MainActivity, 4), 0, 0) }; root.addView(hint)
+        DriveUi.gap(this, root, 20)
 
-        // Match the reference with the name at the upper left and the car anchored lower right.
-        // On narrow screens and at large font scales, stack rather than overlap the content.
-        val name = DriveUi.column(this)
-        carName = DriveUi.text(this, "", 26f, bold = true)
-        name.addView(carName)
-        carModel = DriveUi.text(this, "", 15f, p.muted)
-        name.addView(carModel)
-        carImage = VehicleAppearance.image(this, p.bg).apply {
-            isClickable = true; isFocusable = true
+        val vehicle = DriveUi.row(this).apply {
+            minimumHeight = DriveUi.dp(this@MainActivity, 48)
+            background = DriveUi.interactive(this@MainActivity, android.graphics.Color.TRANSPARENT)
+            isFocusable = true
             setOnClickListener { appearance() }
         }
-        root.addView(VehicleAppearance.showcase(this, name, carImage, layoutPolicy().overlaidVehicle && p.dark), LinearLayout.LayoutParams(-1, -2))
+        carName = DriveUi.text(this, "", 16f, bold = true)
+        vehicle.addView(carName, LinearLayout.LayoutParams(0, -2, 1f))
+        vehicle.addView(PremiumUi.icon(this, "chevron", p.muted), LinearLayout.LayoutParams(DriveUi.dp(this, 20), DriveUi.dp(this, 20)))
+        root.addView(vehicle)
+        DriveUi.gap(this, root, 8)
         val auto = homeCard(root)
         val autoRow = DriveUi.row(this)
         autoRow.addView(PremiumUi.icon(this, "link"), LinearLayout.LayoutParams(DriveUi.dp(this, 26), DriveUi.dp(this, 26)).apply { rightMargin = DriveUi.dp(this@MainActivity, 12) })
@@ -182,9 +169,11 @@ class MainActivity : Activity() {
         DriveUi.gap(this, assistanceCard, 6)
         assistanceCard.addView(DriveUi.button(this, "Restore Drive assistance", true) { DriveAssistance.repair(this) })
 
-        DriveUi.gap(this, root, 3)
-        root.addView(DriveUi.text(this, "Controls", 21f, bold = true))
-        DriveUi.gap(this, root, 9)
+        DriveUi.gap(this, root, 12)
+        root.addView(DriveUi.text(this, "Controls", 20f, bold = true).apply {
+            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+        })
+        DriveUi.gap(this, root, 12)
         val hotspot = homeCard(root)
         val (hotRow, hotStatus) = PremiumUi.controlHeader(this, hotspot, "Mobile Hotspot", "wifi") { showPage(Page.HOTSPOT) }
         hotspotStatus = hotStatus
@@ -219,6 +208,7 @@ class MainActivity : Activity() {
             minimumHeight = DriveUi.dp(this@MainActivity, 48)
             isClickable = true; isFocusable = true
             contentDescription = "Help & diagnostics"
+            background = DriveUi.interactive(this@MainActivity, android.graphics.Color.TRANSPARENT)
             setOnClickListener { diagnostics() }
         }
         helpRow.addView(PremiumUi.icon(this, "help"), LinearLayout.LayoutParams(DriveUi.dp(this, 24), DriveUi.dp(this, 24)).apply { rightMargin = DriveUi.dp(this@MainActivity, 12) })
@@ -229,7 +219,7 @@ class MainActivity : Activity() {
     }
 
     private fun homeCard(parent: LinearLayout) = DriveUi.card(this, parent).apply {
-        setPadding(DriveUi.dp(this@MainActivity, 13), DriveUi.dp(this@MainActivity, 4), DriveUi.dp(this@MainActivity, 13), DriveUi.dp(this@MainActivity, 4))
+        setPadding(DriveUi.dp(this@MainActivity, 14), DriveUi.dp(this@MainActivity, 10), DriveUi.dp(this@MainActivity, 14), DriveUi.dp(this@MainActivity, 10))
     }
 
     private fun quickButton(card: LinearLayout, row: LinearLayout, button: Button) {
@@ -244,18 +234,14 @@ class MainActivity : Activity() {
 
     private fun settings(): LinearLayout {
         val root = PremiumUi.page(this)
-        PremiumUi.title(this, root, "Settings")
+        PremiumUi.title(this, root, "Settings") { showPage(Page.HOME) }
         val p = DriveUi.colors(this)
         val vehicle = PremiumUi.compactCard(this, root).apply {
             setPadding(DriveUi.dp(this@MainActivity, 5), DriveUi.dp(this@MainActivity, 4), DriveUi.dp(this@MainActivity, 10), DriveUi.dp(this@MainActivity, 4))
             isClickable = true; isFocusable = true
+            foreground = DriveUi.interactive(this@MainActivity, android.graphics.Color.TRANSPARENT, 16)
             setOnClickListener { preferences("appearance") }
         }
-        val profile = DriveUi.row(this)
-        val stacked = resources.configuration.screenWidthDp < 340 || resources.configuration.fontScale > 1.3f
-        if (stacked) profile.orientation = LinearLayout.VERTICAL
-        profileImage = VehicleAppearance.image(this, p.card).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        profile.addView(profileImage, if (stacked) LinearLayout.LayoutParams(-1, DriveUi.dp(this, 100)) else LinearLayout.LayoutParams(0, DriveUi.dp(this, 100), 0.9f))
         val profileRow = DriveUi.row(this).apply { minimumHeight = DriveUi.dp(this@MainActivity, 48) }
         val labels = DriveUi.column(this).apply { setPadding(DriveUi.dp(this@MainActivity, 8), 0, 0, 0) }
         profileName = DriveUi.text(this, "", 20f, bold = true)
@@ -263,8 +249,7 @@ class MainActivity : Activity() {
         labels.addView(profileName); labels.addView(profileDetails)
         profileRow.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
         profileRow.addView(PremiumUi.icon(this, "chevron", p.muted), LinearLayout.LayoutParams(DriveUi.dp(this, 22), DriveUi.dp(this, 22)))
-        profile.addView(profileRow, if (stacked) LinearLayout.LayoutParams(-1, -2) else LinearLayout.LayoutParams(0, -2, 1f))
-        vehicle.addView(profile, LinearLayout.LayoutParams(-1, -2))
+        vehicle.addView(profileRow, LinearLayout.LayoutParams(-1, -2))
 
         val connection = PremiumUi.section(this, root, "Connectivity")
         PremiumUi.navigationRow(this, connection, "Bluetooth & connection", "Vehicle pairing and auto-connect", "bluetooth") { preferences("connection") }
@@ -272,23 +257,6 @@ class MainActivity : Activity() {
         val androidAuto = PremiumUi.section(this, root, "Android Auto")
         PremiumUi.navigationRow(this, androidAuto, "Phone receiver", "Resolution and receiver options", "phone") { showPage(Page.PHONE) }
         PremiumUi.navigationRow(this, androidAuto, "Tesla projection", "Browser server and auto-start", "projection") { showPage(Page.TESLA) }
-        return root
-    }
-
-    private fun tripsComingSoon(): LinearLayout {
-        val root = PremiumUi.page(this)
-        val palette = DriveUi.colors(this)
-        PremiumUi.title(this, root, "Trips")
-        val card = DriveUi.card(this, root)
-        card.gravity = android.view.Gravity.CENTER
-        DriveUi.gap(this, card, 24)
-        card.addView(PremiumUi.icon(this, "trips", palette.muted),
-            LinearLayout.LayoutParams(DriveUi.dp(this, 48), DriveUi.dp(this, 48)))
-        DriveUi.gap(this, card, 12)
-        card.addView(DriveUi.text(this, "Coming soon", 23f, bold = true).apply {
-            gravity = android.view.Gravity.CENTER
-        })
-        DriveUi.gap(this, card, 24)
         return root
     }
 
@@ -492,7 +460,11 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getStringExtra("screen_tab")?.let { value -> PremiumUi.Tab.entries.firstOrNull { it.name == value }?.let(::selectTab) }
+        when (intent.getStringExtra("screen_tab")) {
+            "HOME" -> showPage(Page.HOME)
+            "SETTINGS" -> showPage(Page.SETTINGS)
+            "DIAGNOSTICS" -> diagnostics()
+        }
         openControlPage(intent.getStringExtra("screen_detail"))
         handleRepairIntent(intent)
     }

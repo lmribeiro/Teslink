@@ -39,7 +39,7 @@ class ConnectionSettingsActivity : Activity() {
         }
         val root = PremiumUi.page(this)
         PremiumUi.title(this, root, title) { finish() }
-        val shell = PremiumUi.shell(this) { PremiumUi.goToMain(this, it) }
+        val shell = PremiumUi.shell(this)
         if (section == "connection") {
             val connection = DriveUi.card(this, root)
             DriveUi.setting(this, connection, "Your Tesla", if (prefs.carAddress == null) "Choose phone/audio Bluetooth" else prefs.carName) { selectDevice() }
@@ -108,7 +108,7 @@ class ConnectionSettingsActivity : Activity() {
             DriveUi.gap(this, root, 4)
             root.addView(DriveUi.text(this, "No Bluetooth scanning loop or network server runs in standby. The display, GPS, mobile data and hotspot still consume power when you use them.", 13f, p.muted))
         }
-        shell.show(root, PremiumUi.Tab.SETTINGS)
+        shell.show(root)
     }
     @SuppressLint("MissingPermission")
     private fun selectDevice() {

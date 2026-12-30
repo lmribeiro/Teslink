@@ -3,7 +3,6 @@ package com.teslahub.app
 /** Small-screen and font-scale breakpoints; pure so they can be regression-tested without Android. */
 internal data class PremiumLayout(val widthDp: Int, val fontScale: Float) {
     val inlineQuickActions get() = widthDp >= 350 && fontScale <= 1.15f
-    val overlaidVehicle get() = inlineQuickActions
     val paintColumns get() = if (widthDp >= 380 && fontScale <= 1.3f) 6 else 3
     val modelYColorsPerRow get() = if (widthDp >= 430 && fontScale <= 1.3f) 7 else 4
 }

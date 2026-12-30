@@ -11,8 +11,8 @@ The public interface shown in a clean demonstration with sample vehicle settings
 | Home | Vehicle & appearance |
 | :---: | :---: |
 | <img src="docs/images/home.png" alt="Teslink Home controls" width="270"> | <img src="docs/images/vehicle-appearance.png" alt="Model Y and exterior colour selection" width="270"> |
-| **Settings** | **Trips** |
-| <img src="docs/images/settings.png" alt="Redesigned Teslink settings" width="270"> | <img src="docs/images/trips.png" alt="Trips coming soon" width="270"> |
+| **Settings** | |
+| <img src="docs/images/settings.png" alt="Redesigned Teslink settings" width="270"> | |
 
 ## Features
 
@@ -20,7 +20,6 @@ The public interface shown in a clean demonstration with sample vehicle settings
 - **Android Auto — Phone** — landscape Android Auto on the phone using the integrated Open Headunit receiver.
 - **Android Auto — Tesla** — a separate headless receiver forwards Android Auto H.264 frames to a local browser, with browser control and optional browser audio.
 - **Connection & preferences** — select your own paired Tesla and configure independent automation settings, disconnect delay, appearance and receiver preferences. Choose Model 3 or Model Y and a vehicle colour in the redesigned settings.
-- **Trips** — Coming soon.
 
 Direct hotspot control uses Android's **Modify system settings** special access. Android can still deny the request with error 14. Enable **Mobile Hotspot → Settings assistance fallback** and allow **Teslink · Drive assistance** to let Teslink use the hotspot switch while unlocked. This supports the qualified OPPO / ColorOS layout and the Portuguese Xiaomi layout. Other layouts may need [device-specific changes](DEVICE_COMPATIBILITY.md).
 

@@ -20,20 +20,20 @@
 
     <main>
       <section id="home" class="view" aria-labelledby="home-title">
-        <div class="intro"><div><p class="eyebrow">LOCAL LAUNCHER</p><h1 id="home-title">Your drive, one screen.</h1></div><span class="small-note">Phone hotspot · Tesla browser</span></div>
+        <div class="intro"><h1 id="home-title">Your drive, one screen.</h1><span class="small-note">Phone hotspot · Tesla browser</span></div>
         <div class="launcher">
-          <button class="tile tile-wide tile-primary" id="android-auto"><span class="tile-copy"><strong>Android Auto</strong><small>Tesla projection</small></span><span class="tile-arrow">↗</span></button>
-          <button class="tile tile-utility tile-wide" id="website-settings" data-view="settings" hidden><span class="tile-copy"><strong>Settings</strong><small>Website destinations</small></span><span class="tile-arrow">→</span></button>
-          <button class="tile tile-utility tile-wide" data-view="diagnostics"><span class="tile-copy"><strong>Diagnostics</strong><small>Browser and network</small></span><span class="tile-arrow">→</span></button>
+          <button class="tile tile-wide tile-primary" id="android-auto"><span class="tile-copy"><strong>Android Auto</strong><small>Tesla projection</small></span><span class="tile-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></svg></span></button>
+          <button class="tile tile-utility tile-wide" id="website-settings" data-view="settings" hidden><span class="tile-copy"><strong>Settings</strong><small>Website destinations</small></span><span class="tile-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></button>
+          <button class="tile tile-utility tile-wide" data-view="diagnostics"><span class="tile-copy"><strong>Diagnostics</strong><small>Browser and network</small></span><span class="tile-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></button>
         </div>
         <p><a class="muted" href="https://github.com/lmribeiro/Teslink/releases/tag/v1.4.4" target="_blank" rel="noopener noreferrer">Teslink 1.4.4 source code and licenses</a></p>
       </section>
 
       <section id="settings" class="view" aria-labelledby="settings-title">
-        <div class="section-heading"><button class="back" data-view="home">← Home</button><div><p class="eyebrow">PREFERENCES</p><h1 id="settings-title">Settings</h1></div></div>
+        <div class="section-heading"><button class="back" data-view="home">← Home</button><h1 id="settings-title">Settings</h1></div>
         <div class="panel form-panel">
           <p>Website destinations are stored only in this browser. Links open directly. Tesla Theater fullscreen is unverified.</p>
-          <label for="vodafone-url">VODAFONE_TV_URL</label><input id="vodafone-url" type="url" spellcheck="false" autocomplete="off">
+          <label for="vodafone-url">Vodafone TV URL</label><input id="vodafone-url" type="url" spellcheck="false" autocomplete="off">
           <div class="actions"><button class="action" id="save-settings">Save destinations</button><button class="action secondary" id="reset-settings">Reset defaults</button></div>
           <p id="settings-result" role="status"></p>
         </div>
@@ -74,7 +74,7 @@
       </section>
 
       <section id="diagnostics" class="view" aria-labelledby="diagnostics-title">
-        <div class="section-heading"><button class="back" data-view="home">← Home</button><div><p class="eyebrow">LOCAL STATUS</p><h1 id="diagnostics-title">Diagnostics</h1></div><button class="action secondary" id="refresh">Refresh</button></div>
+        <div class="section-heading"><button class="back" data-view="home">← Home</button><h1 id="diagnostics-title">Diagnostics</h1><button class="action secondary" id="refresh">Refresh</button></div>
         <div class="diagnostic-grid">
           <div class="panel"><h2>Phone and network</h2><dl id="phone-data"></dl></div>
           <div class="panel"><h2>Tesla browser</h2><dl id="browser-data"></dl></div>
