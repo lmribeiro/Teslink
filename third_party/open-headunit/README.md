@@ -4,7 +4,7 @@ Upstream: https://github.com/andreknieriem/open-headunit
 
 Pinned revision **4ee1d58f6cf7f39f7dc0a6ef93509553401ec6aa**, upstream3.5.0-beta4.
 
-Teslink 1.4.4 links the controller and the landscape Phone Mode receiver in com.teslahub.app. The matching Teslink Receiver 1.4.4 APK runs the headless Tesla session as com.teslahub.receiver. Both use the same pinned revision and cumulative patch.
+Teslink 1.4.5 links the controller and the landscape Phone Mode receiver in com.teslahub.app. The matching Teslink Receiver 1.4.5 APK runs the headless Tesla session as com.teslahub.receiver. Both use the same pinned revision and cumulative patch.
 
 ## Source/notices
 
@@ -32,7 +32,7 @@ The build script fetches the pinned upstream source to .tooling/receiver-source.
 .\tools\Build-Receiver.ps1
 ```
 
-Set JAVA_HOME and ANDROID_SDK_ROOT (or ANDROID_HOME) to your own tools. The script validates the pinned revision and patch, builds arm64-v8a with JDK 17, Gradle 8.14.4, AGP 8.13.2, Kotlin 2.2.20, SDK 36, NDK 29.0.14206865 and CMake 3.22.1, and exports `.tooling/Teslink-1.4.4-debug.apk`. Build-Receiver.ps1 selects the headless manifest and exports `.tooling/Teslink-Receiver-1.4.4-debug.apk`. The root build produces the controller AAR and runs its tests. Use -Offline after the first successful dependency download. Kotlin incremental remains disabled.
+Set JAVA_HOME and ANDROID_SDK_ROOT (or ANDROID_HOME) to your own tools. The script validates the pinned revision and patch, builds arm64-v8a with JDK 17, Gradle 8.14.4, AGP 8.13.2, Kotlin 2.2.20, SDK 36, NDK 29.0.14206865 and CMake 3.22.1, and exports `.tooling/Teslink-1.4.5-debug.apk`. Build-Receiver.ps1 selects the headless manifest and exports `.tooling/Teslink-Receiver-1.4.5-debug.apk`. The root build produces the controller AAR and runs its tests. Use -Offline after the first successful dependency download. Kotlin incremental remains disabled.
 
 ## Native and transitive dependencies
 
@@ -40,4 +40,4 @@ Upstream uses AndroidX/Material, protobuf, Glide, ZXing, Conscrypt, Google Play 
 
 Both APKs use the arm64-v8a shared libraries from [Open Headunit at the pinned revision](https://github.com/andreknieriem/open-headunit/tree/4ee1d58f6cf7f39f7dc0a6ef93509553401ec6aa/app/src/main/jniLibs/arm64-v8a). FFmpeg 7.1.1 provides HEVC decoding without GPL enablement. libusb reports version 1.0.27.11882. Teslink uses these libraries unchanged. The upstream checkout includes the binary files, JNI sources and FFmpeg headers. It does not record every step of the original native builds.
 
-The [1.4.4 release](https://github.com/lmribeiro/Teslink/releases/tag/v1.4.4) includes the upstream FFmpeg and libusb source archives, configuration notes, hashes, Android dependency inventory and notices in `Teslink-1.4.4-sources-and-notices.zip`. Its Gradle init script builds the non-debuggable GitHub release variants without shrinking. Use your own local signing identity for both packages. The APKs include the notices under `assets/notices/`.
+The [1.4.5 release](https://github.com/lmribeiro/Teslink/releases/tag/v1.4.5) includes the upstream FFmpeg and libusb source archives, configuration notes, hashes, Android dependency inventory and notices in `Teslink-1.4.5-sources-and-notices.zip`. Its Gradle init script builds the non-debuggable GitHub release variants without shrinking. Use your own local signing identity for both packages. The APKs include the notices under `assets/notices/`.

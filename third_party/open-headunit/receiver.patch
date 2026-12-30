@@ -41,8 +41,8 @@ index 27878b0..4547d1b 100644
          targetSdk = 36
 -        versionCode = 117
 -        versionName = "3.5.0-beta4"
-+        versionCode = 29
-+        versionName = "1.4.4"
++        versionCode = 30
++        versionName = "1.4.5"
          setProperty("archivesBaseName", "${applicationId}_${versionName}")
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
          multiDexEnabled = true

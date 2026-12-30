@@ -48,7 +48,7 @@ if ($Headless) { $taskArguments += '-PteslinkHeadless=true' }
 if ($LASTEXITCODE -ne 0) { throw 'Teslink APK build failed' }
 $taskBuildOutput = if ($Headless) { 'build/teslink-receiver' } else { 'app/build' }
 $taskApplicationId = if ($Headless) { 'com.teslahub.receiver' } else { 'com.teslahub.app' }
-$taskVersion = '1.4.4'
+$taskVersion = '1.4.5'
 $taskArtifactPrefix = if ($Headless) { 'Teslink-Receiver' } else { 'Teslink' }
 $taskArtifactName = "$taskArtifactPrefix-$taskVersion-debug.apk"
 $taskApks = @(Get-ChildItem -LiteralPath (Join-Path $taskSource $taskBuildOutput) -Recurse -Filter "${taskApplicationId}_${taskVersion}_debug.apk")

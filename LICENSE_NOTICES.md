@@ -8,7 +8,7 @@ Teslink loads the unmodified compiled Shaka Player 5.3.7 from the APK when an ad
 
 Teslink 1.4.0 bundles the unmodified JavaScript module and WebAssembly binary from `@yume-chan/h264bsd` 1.1.1. The upstream Apache 2.0 notice ships with the APK. [Upstream source](https://github.com/yume-chan/h264bsd) · [Bundled notice](app/src/main/assets/web/h264bsd/NOTICE)
 
-Teslink uses the pinned Open Headunit revision and license. The cumulative patch, headless overlay, controller and build scripts supply the receiver integration. The H.264 remuxer, browser player and local IPC add no runtime dependency. The [1.4.4 release](https://github.com/lmribeiro/Teslink/releases/tag/v1.4.4) provides the matching source, native source archives and notices. See the [receiver build and source inventory](third_party/open-headunit/README.md).
+Teslink uses the pinned Open Headunit revision and license. The cumulative patch, headless overlay, controller and build scripts supply the receiver integration. The H.264 remuxer, browser player and local IPC add no runtime dependency. The [1.4.5 release](https://github.com/lmribeiro/Teslink/releases/tag/v1.4.5) provides the matching source, native source archives and notices. See the [receiver build and source inventory](third_party/open-headunit/README.md).
 
 ## Integrated receiver
 

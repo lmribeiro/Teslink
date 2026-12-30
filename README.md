@@ -1,8 +1,8 @@
 # Teslink
 
-Teslink is an Android project that combines local Tesla browser projection, Android Auto Phone Mode and optional Bluetooth-triggered hotspot automation. This repository contains the public source for Teslink 1.4.4 (version code 29).
+Teslink is an Android project that combines local Tesla browser projection, Android Auto Phone Mode and optional Bluetooth-triggered hotspot automation. This repository contains the public source for Teslink 1.4.5 (version code 30).
 
-Download both APKs from the [Teslink 1.4.4 release](https://github.com/lmribeiro/Teslink/releases/tag/v1.4.4). Install **Teslink** and **Teslink Receiver** on the same arm64-v8a phone running Android 8.0 or later. Update both packages together. Android only accepts an in-place update when the signing certificate matches the installed app.
+Download both APKs from the [Teslink 1.4.5 release](https://github.com/lmribeiro/Teslink/releases/tag/v1.4.5). Install **Teslink** and **Teslink Receiver** on the same arm64-v8a phone running Android 8.0 or later. Update both packages together. Android only accepts an in-place update when the signing certificate matches the installed app.
 
 ## Screenshots
 
@@ -64,7 +64,7 @@ On Windows (PowerShell):
 .\tools\Build-Receiver.ps1
 ```
 
-The root Android module is a controller library and builds an AAR. The build scripts fetch the pinned Open Headunit source, apply the included patch and produce matching arm64-v8a debug APKs at `.tooling/Teslink-1.4.4-debug.apk` and `.tooling/Teslink-Receiver-1.4.4-debug.apk`. Both packages must be signed with the same locally generated debug key to communicate over their signature-protected channel. From an environment with the Android platform tools on PATH, install them with `adb install -r -t <apk-path>`. The PowerShell scripts support `-Offline` after the required dependencies are cached. See [receiver build details](third_party/open-headunit/README.md).
+The root Android module is a controller library and builds an AAR. The build scripts fetch the pinned Open Headunit source, apply the included patch and produce matching arm64-v8a debug APKs at `.tooling/Teslink-1.4.5-debug.apk` and `.tooling/Teslink-Receiver-1.4.5-debug.apk`. Both packages must be signed with the same locally generated debug key to communicate over their signature-protected channel. From an environment with the Android platform tools on PATH, install them with `adb install -r -t <apk-path>`. The PowerShell scripts support `-Offline` after the required dependencies are cached. See [receiver build details](third_party/open-headunit/README.md).
 
 Run the controller checks and the [device validation checklist](TESTING.md) when modifying the code. Physical behavior depends on your phone, Android version, Android Auto version and Tesla browser. Carry out browser video and interactive projection tests while parked and respect the vehicle's restrictions.
 
@@ -80,4 +80,4 @@ Run the controller checks and the [device validation checklist](TESTING.md) when
 
 ## License
 
-The linked Teslink work follows [AGPL-3.0-or-later](LICENSE), including the modified Open Headunit integration. Preserve upstream attribution and bundled notices when adapting or redistributing it. The [release](https://github.com/lmribeiro/Teslink/releases/tag/v1.4.4) includes the native source archives, build configuration and dependency notices. See the [receiver inventory](third_party/open-headunit/README.md).
+The linked Teslink work follows [AGPL-3.0-or-later](LICENSE), including the modified Open Headunit integration. Preserve upstream attribution and bundled notices when adapting or redistributing it. The [release](https://github.com/lmribeiro/Teslink/releases/tag/v1.4.5) includes the native source archives, build configuration and dependency notices. See the [receiver inventory](third_party/open-headunit/README.md).

@@ -5,7 +5,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 source_dir="$root/.tooling/receiver-source"
 revision=4ee1d58f6cf7f39f7dc0a6ef93509553401ec6aa
 patch="$root/third_party/open-headunit/receiver.patch"
-version=1.4.4
+version=1.4.5
 
 if [ -z "${JAVA_HOME:-}" ] && [ -x "$root/.tooling/jdk/Contents/Home/bin/java" ]; then
     export JAVA_HOME="$root/.tooling/jdk/Contents/Home"
